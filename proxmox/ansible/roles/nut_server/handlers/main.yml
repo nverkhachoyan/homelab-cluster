@@ -1,0 +1,6 @@
+# upsd runs in the foreground under systemd and writes no PID file, so
+# `upsd -c reload` can't find it; systemd's ExecReload passes $MAINPID instead.
+- name: Reload upsd
+  ansible.builtin.systemd_service:
+    name: nut-server
+    state: reloaded

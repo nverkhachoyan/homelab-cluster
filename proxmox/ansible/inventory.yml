@@ -18,3 +18,13 @@ all:
     gvt_hosts:
       hosts:
         zeus:
+    # NUT: zeus has the UPS on USB; the other nodes monitor it over the LAN.
+    nut_server:
+      hosts:
+        zeus:
+    nut_clients:
+      hosts:
+        apollo:
+        athena:
+        hera:
+        poseidon:

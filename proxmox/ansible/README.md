@@ -63,6 +63,29 @@ aperture) that's `i915-GVTg_V5_4` (1 instance) and `i915-GVTg_V5_8` (2). The
 k3s VM uses `V5_4` for Jellyfin Quick Sync through the `igpu` mapping in
 `../hardware-mappings.tf`.
 
+### `nut_server` (zeus) and `nut_client` (the other nodes)
+
+The CyberPower UPS is connected to zeus over USB. zeus runs the NUT driver,
+`upsd` and a primary `upsmon`; that base setup predates this playbook and
+shuts zeus down at low battery.
+
+- `nut_server` adds a secondary account (`upsmon_remote`) to
+  `/etc/nut/upsd.users`. Its password is generated on zeus on the first run
+  (`/etc/nut/upsmon_remote.password`) and read back on every run, so it never
+  sits in the repo or `.env`.
+- `nut_client` installs `nut-client` on apollo, athena, hera and poseidon and
+  points `upsmon` at zeus. An `upssched` timer shuts each client down
+  `nut_onbatt_shutdown_seconds` (default 300) after the UPS switches to battery,
+  and cancels if power comes back. The clients finish shutting down well before
+  zeus, which hosts the gateway, reaches low battery.
+
+Check: `upsc -c cyberpower` on zeus lists the logged-in clients, and
+`upsc cyberpower@192.168.1.80` on any node shows the UPS status (`OL` on mains
+power, `OB` on battery).
+
+The nodes don't power back on by themselves when mains power returns, because
+the UPS never cut their power. Use AMT to power them on.
+
 ## Adding a Role
 
 Create `roles/<name>/` with `tasks/main.yml` (plus `defaults/`, `templates/`,

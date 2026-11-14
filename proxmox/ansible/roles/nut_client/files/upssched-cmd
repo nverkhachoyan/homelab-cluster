@@ -1,0 +1,12 @@
+#!/bin/sh
+# Managed by Ansible (proxmox/ansible, role nut_client).
+# Called by upssched when a timer from upssched.conf expires.
+case "$1" in
+  onbatt-shutdown)
+    logger -t upssched-cmd "UPS on battery past the timer, shutting down"
+    /usr/sbin/shutdown -h +0
+    ;;
+  *)
+    logger -t upssched-cmd "Unknown timer: $1"
+    ;;
+esac

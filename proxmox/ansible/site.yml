@@ -10,3 +10,16 @@
   gather_facts: false
   roles:
     - gvt_host
+
+# The server play runs first: it creates the account the clients log in with.
+- name: Share the UPS on zeus over the network
+  hosts: nut_server
+  gather_facts: false
+  roles:
+    - nut_server
+
+- name: Monitor the UPS from the other nodes
+  hosts: nut_clients
+  gather_facts: false
+  roles:
+    - nut_client

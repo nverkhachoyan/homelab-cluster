@@ -1,0 +1,17 @@
+# Managed by Ansible (proxmox/ansible, role nut_client).
+MONITOR {{ nut_ups_name }}@{{ nut_server_address }} 1 {{ nut_remote_user }} {{ hostvars[nut_server_host].nut_remote_password }} secondary
+MINSUPPLIES 1
+
+# Run as root so the upssched timer script can shut the node down.
+RUN_AS_USER root
+SHUTDOWNCMD "/usr/sbin/shutdown -h +0"
+FINALDELAY 5
+DEADTIME 15
+
+# Hand battery events to upssched, which runs the on-battery shutdown timer.
+NOTIFYCMD /usr/sbin/upssched
+NOTIFYFLAG ONBATT SYSLOG+WALL+EXEC
+NOTIFYFLAG ONLINE SYSLOG+WALL+EXEC
+NOTIFYFLAG LOWBATT SYSLOG+WALL
+NOTIFYFLAG COMMBAD SYSLOG
+NOTIFYFLAG COMMOK SYSLOG

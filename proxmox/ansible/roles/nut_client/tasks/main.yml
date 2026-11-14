@@ -1,0 +1,48 @@
+- name: Install the NUT client
+  ansible.builtin.apt:
+    name: nut-client
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Run NUT as a network client
+  ansible.builtin.copy:
+    content: "# Managed by Ansible (proxmox/ansible, role nut_client).\nMODE=netclient\n"
+    dest: /etc/nut/nut.conf
+    owner: root
+    group: nut
+    mode: "0640"
+  notify: Restart upsmon
+
+- name: Configure upsmon to monitor the UPS on zeus
+  ansible.builtin.template:
+    src: upsmon.conf.j2
+    dest: /etc/nut/upsmon.conf
+    owner: root
+    group: nut
+    mode: "0640"
+  no_log: true
+  notify: Restart upsmon
+
+- name: Configure the on-battery shutdown timer
+  ansible.builtin.template:
+    src: upssched.conf.j2
+    dest: /etc/nut/upssched.conf
+    owner: root
+    group: nut
+    mode: "0640"
+  notify: Restart upsmon
+
+- name: Install the timer action script
+  ansible.builtin.copy:
+    src: upssched-cmd
+    dest: /etc/nut/upssched-cmd
+    owner: root
+    group: nut
+    mode: "0750"
+
+- name: Enable upsmon
+  ansible.builtin.systemd_service:
+    name: nut-monitor
+    enabled: true
+    state: started

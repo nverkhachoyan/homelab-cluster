@@ -1,0 +1,42 @@
+# zeus already runs the NUT driver, upsd and a primary upsmon (configured by
+# hand). This role only adds a secondary account that the other nodes use.
+#
+# The password is generated on zeus once and read back on each run, so it never
+# lives in the repo or in .env.
+- name: Generate the remote monitor password once
+  ansible.builtin.shell: |
+    set -eu
+    f=/etc/nut/{{ nut_remote_user }}.password
+    if [ -s "$f" ]; then echo unchanged; exit 0; fi
+    umask 077
+    openssl rand -hex 24 > "$f"
+    echo changed
+  args:
+    executable: /bin/bash
+  register: nut_server_password_file
+  # Creating the file is harmless, and the rest of the play (and --check runs)
+  # need it to exist.
+  check_mode: false
+  changed_when: nut_server_password_file.stdout == "changed"
+
+- name: Read the remote monitor password
+  ansible.builtin.slurp:
+    src: /etc/nut/{{ nut_remote_user }}.password
+  register: nut_server_password_raw
+  no_log: true
+
+- name: Share the password with the client play
+  ansible.builtin.set_fact:
+    nut_remote_password: "{{ nut_server_password_raw.content | b64decode | trim }}"
+  no_log: true
+
+- name: Add the secondary monitor account to upsd
+  ansible.builtin.blockinfile:
+    path: /etc/nut/upsd.users
+    marker: "# {mark} ANSIBLE MANAGED: remote monitor for proxmox nodes"
+    block: |
+      [{{ nut_remote_user }}]
+          password = {{ nut_remote_password }}
+          upsmon secondary
+  no_log: true
+  notify: Reload upsd
