@@ -35,7 +35,12 @@ locals {
       boot_order = ["ide0", "net0"]
       agent      = { enabled = true }
       cpu        = { cores = 2, sockets = 1, type = "host" }
-      memory     = { dedicated = 8192 }
+      # pfSense uses ~0.5 GB; 4 GB leaves room for ZFS ARC and packages.
+      # Proxmox always shows ~100% here: FreeBSD touches all RAM at boot and its
+      # balloon driver doesn't report free memory, so Proxmox can only show the
+      # host-side usage. Check real usage on the pfSense dashboard. The balloon
+      # device (floating = dedicated) is harmless and never shrinks the guest.
+      memory = { dedicated = 4096, floating = 4096 }
       disks = [
         { interface = "ide0", size = 16, discard = "on", iothread = false, ssd = true },
       ]

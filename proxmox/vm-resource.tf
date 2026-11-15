@@ -48,6 +48,10 @@ resource "proxmox_virtual_environment_vm" "vms" {
 
   memory {
     dedicated = each.value.memory.dedicated
+    # Minimum memory with ballooning; 0 disables the balloon device. Setting it
+    # equal to dedicated adds the device without ever shrinking the guest. Guests
+    # whose driver reports stats (Linux, Windows) then show real usage in Proxmox.
+    floating = try(each.value.memory.floating, null)
   }
 
   dynamic "efi_disk" {
