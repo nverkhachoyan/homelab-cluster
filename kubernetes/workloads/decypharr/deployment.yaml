@@ -1,0 +1,169 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: decypharr
+  namespace: media
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: decypharr
+  template:
+    metadata:
+      labels:
+        app: decypharr
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: k3s-server-01
+      # The Service is named "decypharr", so Kubernetes would inject
+      # DECYPHARR_PORT=tcp://..., which Decypharr reads as its own port setting.
+      enableServiceLinks: false
+      initContainers:
+        # First start only: later edits in the web UI live in /app/config.json.
+        # Also hand the hostPath cache and mountpoint to the app user (kubelet
+        # creates them as root; a non-root FUSE mount needs to own its mountpoint).
+        # The seed holds a placeholder for the Real-Debrid key; it's filled in
+        # from the Secret here. Decypharr derives download_api_keys while loading
+        # config.json, before env overrides, so an env-only key leaves it empty.
+        - name: seed-config
+          image: cy01/blackhole@sha256:1fb75ea43e4f47b3f8c387178e880d79b1d73c7aab4ba6f7e1f4fa484711e450
+          command:
+            - sh
+            - -c
+            - >-
+              [ -f /app/config.json ] ||
+              sed "s/__REALDEBRID_API_TOKEN__/$REALDEBRID_API_TOKEN/g" /seed/config.json > /app/config.json;
+              mkdir -p /cache/dfs && chown -R 1000:1000 /cache;
+              mkdir -p /mnt/debrid/rd && chown 1000:1000 /mnt/debrid/rd;
+              if [ ! -f /app/auth.json ]; then
+              printf '{"api_token":"%s","token_only":true}\n' "$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')" > /app/auth.json;
+              elif ! grep -q '"token_only"' /app/auth.json; then
+              sed -i 's/}[[:space:]]*$/,"token_only":true}/' /app/auth.json;
+              fi;
+              chown 1000:1000 /app/auth.json; chmod 600 /app/auth.json
+          env:
+            - name: REALDEBRID_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: realdebrid-secrets
+                  key: api_token
+          volumeMounts:
+            - name: config
+              mountPath: /app
+            - name: seed-config
+              mountPath: /seed
+            - name: cache
+              mountPath: /cache
+            - name: debrid-mount
+              mountPath: /mnt/debrid
+        # Symlinks for Sonarr/Radarr land here, on the shared NFS media volume.
+        - name: make-download-folder
+          image: cy01/blackhole@sha256:1fb75ea43e4f47b3f8c387178e880d79b1d73c7aab4ba6f7e1f4fa484711e450
+          command: ["sh", "-c", "mkdir -p /data/data/debrid"]
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+          volumeMounts:
+            - name: media-volume
+              mountPath: /data
+      containers:
+        - name: decypharr
+          image: cy01/blackhole@sha256:1fb75ea43e4f47b3f8c387178e880d79b1d73c7aab4ba6f7e1f4fa484711e450
+          env:
+            - name: PUID
+              value: "1000"
+            - name: PGID
+              value: "1000"
+            - name: TZ
+              value: America/Los_Angeles
+            - name: DECYPHARR_DEBRIDS__0__NAME
+              value: realdebrid
+            - name: DECYPHARR_DEBRIDS__0__PROVIDER
+              value: realdebrid
+            - name: DECYPHARR_DEBRIDS__0__API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: realdebrid-secrets
+                  key: api_token
+            # Token-only auth: the token in /app/auth.json (created by the init
+            # container) is the web UI password and the Sonarr/Radarr download
+            # client password. The env flag alone only affects in-memory auth,
+            # so the init container also persists token_only in auth.json.
+            - name: DECYPHARR_USE_AUTH
+              value: "true"
+            - name: DECYPHARR_AUTH_TOKEN_ONLY
+              value: "true"
+          ports:
+            - name: http
+              containerPort: 8282
+          # FUSE needs /dev/fuse and mount rights, and Bidirectional mount
+          # propagation requires a privileged container. Only this pod gets it;
+          # consumers mount /mnt/debrid read-only with HostToContainer.
+          securityContext:
+            privileged: true
+          lifecycle:
+            preStop:
+              exec:
+                # Lazy-unmount so a restart doesn't leave a dead FUSE mount on the host.
+                command: ["sh", "-c", "for m in $(awk '$2 ~ \"^/mnt/debrid\" {print $2}' /proc/mounts | sort -r); do umount -l \"$m\"; done"]
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "2000m"
+              memory: "2048Mi"
+          readinessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 60
+            periodSeconds: 30
+            failureThreshold: 5
+          volumeMounts:
+            - name: config
+              mountPath: /app
+            - name: media-volume
+              mountPath: /data
+            - name: debrid-mount
+              mountPath: /mnt/debrid
+              mountPropagation: Bidirectional
+            - name: cache
+              mountPath: /cache
+            - name: fuse
+              mountPath: /dev/fuse
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: decypharr-config-pvc-lp
+        - name: seed-config
+          configMap:
+            name: decypharr-seed-config
+        - name: media-volume
+          persistentVolumeClaim:
+            claimName: media-pvc
+        # Shared with Jellyfin, Sonarr and Radarr at the same path, so symlink
+        # targets resolve identically everywhere. This stays a plain directory;
+        # Decypharr mounts FUSE *inside* it at /mnt/debrid/rd. Consumers that bind
+        # the parent pick up a remount after a Decypharr restart, whereas binding
+        # the FUSE mount itself would pin the old (dead) mount.
+        - name: debrid-mount
+          hostPath:
+            path: /mnt/debrid
+            type: DirectoryOrCreate
+        # Streaming read cache on the k3s VM's 100 GB data disk (root has ~11 GB free).
+        - name: cache
+          hostPath:
+            path: /mnt/longhorn/decypharr-cache
+            type: DirectoryOrCreate
+        - name: fuse
+          hostPath:
+            path: /dev/fuse
+            type: CharDevice

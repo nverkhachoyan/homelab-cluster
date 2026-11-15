@@ -63,6 +63,13 @@ spec:
               mountPath: /config
             - name: media
               mountPath: /data
+            # Real-Debrid library from Decypharr (see workloads/decypharr). Same
+            # path in every pod so its symlinks resolve; HostToContainer picks up
+            # remounts after Decypharr restarts.
+            - name: debrid
+              mountPath: /mnt/debrid
+              mountPropagation: HostToContainer
+              readOnly: true
       volumes:
         - name: config
           persistentVolumeClaim:
@@ -70,3 +77,7 @@ spec:
         - name: media
           persistentVolumeClaim:
             claimName: media-pvc
+        - name: debrid
+          hostPath:
+            path: /mnt/debrid
+            type: DirectoryOrCreate

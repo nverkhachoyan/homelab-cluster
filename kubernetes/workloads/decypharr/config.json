@@ -1,0 +1,50 @@
+{
+  "bind_address": "0.0.0.0",
+  "port": "8282",
+  "log_level": "info",
+  "download_folder": "/data/data/debrid",
+  "categories": [
+    "radarr",
+    "sonarr"
+  ],
+  "default_download_action": "symlink",
+  "max_active_downloads": 5,
+  "debrids": [
+    {
+      "provider": "realdebrid",
+      "name": "realdebrid",
+      "download_uncached": false,
+      "rate_limit": "200/minute",
+      "unpack_rar": true,
+      "api_key": "__REALDEBRID_API_TOKEN__",
+      "download_api_keys": [
+        "__REALDEBRID_API_TOKEN__"
+      ]
+    }
+  ],
+  "mount": {
+    "type": "dfs",
+    "mount_path": "/mnt/debrid/rd",
+    "dfs": {
+      "cache_dir": "/cache/dfs",
+      "disk_cache_size": "40GB",
+      "cache_expiry": "24h",
+      "cache_cleanup_interval": "1h",
+      "uid": 1000,
+      "gid": 1000,
+      "umask": "022"
+    }
+  },
+  "hearsay": {
+    "participate": false,
+    "publish": false
+  },
+  "queue_cleanup": {
+    "rules": [
+      {
+        "match": "unable to determine if file is a sample",
+        "action": "blacklist_research"
+      }
+    ]
+  }
+}

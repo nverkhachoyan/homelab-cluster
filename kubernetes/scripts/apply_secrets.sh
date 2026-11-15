@@ -30,6 +30,7 @@ require_env CLOUDFLARE_TUNNEL_TOKEN
 require_env PROTONVPN_WIREGUARD_PRIVATE_KEY
 require_env QBITTORRENT_WEBUI_USERNAME
 require_env QBITTORRENT_WEBUI_PASSWORD
+require_env REALDEBRID_API_TOKEN
 
 kubectl create namespace cloudflared --dry-run=client -o yaml | kubectl apply -f -
 kubectl create namespace media --dry-run=client -o yaml | kubectl apply -f -
@@ -43,5 +44,8 @@ apply_secret media protonvpn-secrets \
 apply_secret media qbittorrent-webui-secrets \
   --from-file=username=<(printf '%s' "$QBITTORRENT_WEBUI_USERNAME") \
   --from-file=password=<(printf '%s' "$QBITTORRENT_WEBUI_PASSWORD")
+
+apply_secret media realdebrid-secrets \
+  --from-file=api_token=<(printf '%s' "$REALDEBRID_API_TOKEN")
 
 echo "Secrets applied."
