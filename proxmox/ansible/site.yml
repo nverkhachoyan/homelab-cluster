@@ -4,6 +4,8 @@
   roles:
     - headless_display
     - virgl_host
+    - role: proxmorph
+      tags: proxmorph
 
 - name: Enable Intel GVT-g virtual GPUs
   hosts: gvt_hosts

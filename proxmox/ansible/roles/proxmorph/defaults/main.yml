@@ -1,0 +1,21 @@
+# Release of https://github.com/IT-BAER/proxmorph to install. Bump this to upgrade.
+proxmorph_version: "2.9.0"
+proxmorph_release_url: "https://github.com/IT-BAER/proxmorph/releases/download/v{{ proxmorph_version }}"
+
+# Optional extras. Each is applied with the installer's own subcommand and
+# re-applied by its APT hook after Proxmox upgrades.
+
+# "(Auto)" entries in the Color Theme dialog that switch between a collection's
+# light and dark theme with the browser's prefers-color-scheme.
+proxmorph_auto_theme: true
+
+# CPU/NVMe temperatures, fan speeds and NUT UPS status on the node Summary page.
+# Installs lm-sensors; the coretemp and nvme hwmon drivers load on their own.
+proxmorph_sensors: true
+
+# UI text font, embedded into a generated stylesheet so browsers fetch nothing
+# from the internet. Icon fonts are left alone. Set the family to "" to remove it.
+# The installer declares weights 100-900, so use a variable font for real bold.
+proxmorph_font_family: "Inter"
+proxmorph_font_url: "https://cdn.jsdelivr.net/npm/@fontsource-variable/inter@5.2.5/files/inter-latin-wght-normal.woff2"
+proxmorph_font_checksum: "sha256:f052ee44c3728dfd23aba8a4567150bc314d23903026fbb6ad089422c2df56af"

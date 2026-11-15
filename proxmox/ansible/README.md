@@ -50,6 +50,44 @@ Only enable `virtio-gl` on desktop VMs. Server VMs gain nothing from it,
 FreeBSD (pfSense) has no VirGL guest driver, and the Windows virtio-gpu driver
 has no 3D support.
 
+### `proxmorph`
+
+Installs [ProxMorph](https://github.com/IT-BAER/proxmorph), which adds about
+two dozen extra themes (UniFi, Dracula, Catppuccin, Nord, Tokyo Night and
+others) to the web UI's Color Theme dialog (username menu, top right). Each
+node serves its own UI, so every node gets it.
+
+- Downloads the release pinned in `proxmorph_version`, verifies it against the
+  release's `SHA256SUMS`, and runs its installer from the extracted files.
+- Skips the node when `/opt/proxmorph/.version` already matches and the patches
+  to `proxmoxlib.js` and `index.html.tpl` are in place.
+- The installer leaves an APT hook (`/etc/apt/apt.conf.d/99proxmorph`) that
+  re-applies the patches from `/opt/proxmorph` after Proxmox upgrades, so the
+  themes survive `apt upgrade` without re-running the playbook.
+
+It also turns on three optional extras, each controlled by a variable in
+`roles/proxmorph/defaults/main.yml`:
+
+- `proxmorph_auto_theme`: "(Auto)" entries in the Color Theme dialog that
+  follow the browser's light/dark setting (UniFi, UniFi OLED, Nord, Gruvbox,
+  Solarized, Catppuccin).
+- `proxmorph_sensors`: CPU and NVMe temperatures plus NUT UPS status on each
+  node's Summary page. Installs `lm-sensors` and patches `Nodes.pm` so the node
+  status API returns `sensors -j` output. In a cluster the installer offers to
+  copy its `Nodes.pm` to the other nodes; the role declines, since every node
+  patches its own.
+- `proxmorph_font_family` / `proxmorph_font_url`: the UI text font (Inter by
+  default). The variable-weight file is downloaded once, checked against
+  `proxmorph_font_checksum`, and embedded into a stylesheet, so browsers load
+  nothing from the internet. Set the family to `""` to go back to the default.
+
+The APT hook re-applies the sensors patch and font link after upgrades too.
+
+To upgrade, bump `proxmorph_version` in `roles/proxmorph/defaults/main.yml`
+and run `ansible-playbook site.yml --tags proxmorph`. Other subcommands
+(`status`, `default-theme <key>`, `auto-theme enable`, `uninstall`) are run on a
+node with `/opt/proxmorph/install.sh`.
+
 ### `gvt_host` (hosts in `gvt_hosts`: zeus)
 
 Enables Intel GVT-g so the iGPU is split into mediated virtual GPUs (mdev) for

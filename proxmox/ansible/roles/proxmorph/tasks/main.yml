@@ -1,0 +1,163 @@
+# ProxMorph adds extra color themes to the web UI's Color Theme dialog. Its
+# installer patches files owned by Proxmox packages and leaves an APT hook that
+# re-applies the patches after upgrades, so this role only runs the installer
+# when the pinned version isn't installed or the patches have gone missing.
+- name: Check the installed ProxMorph version and patches
+  ansible.builtin.shell: |
+    set -u
+    [ "$(cat /opt/proxmorph/.version 2>/dev/null)" = "{{ proxmorph_version }}" ] || { echo missing; exit 0; }
+    grep -q '"unifi": "UniFi"' /usr/share/javascript/proxmox-widget-toolkit/proxmoxlib.js || { echo missing; exit 0; }
+    grep -q proxmorph /usr/share/pve-manager/index.html.tpl || { echo missing; exit 0; }
+    [ -x /opt/proxmorph/install.sh ] || { echo missing; exit 0; }
+    echo ok
+  args:
+    executable: /bin/bash
+  register: proxmorph_state
+  changed_when: false
+  check_mode: false
+
+- name: Install ProxMorph
+  when: proxmorph_state.stdout != "ok"
+  block:
+    # get_url looks up the tarball's line in the release's SHA256SUMS and
+    # refuses a file that doesn't match.
+    - name: Download the release tarball
+      ansible.builtin.get_url:
+        url: "{{ proxmorph_release_url }}/proxmorph-{{ proxmorph_version }}.tar.gz"
+        dest: /root/proxmorph-{{ proxmorph_version }}.tar.gz
+        checksum: "sha256:{{ proxmorph_release_url }}/SHA256SUMS"
+        mode: "0600"
+
+    - name: Create the extraction directory
+      ansible.builtin.file:
+        path: /root/proxmorph-{{ proxmorph_version }}
+        state: directory
+        mode: "0700"
+
+    - name: Extract the release
+      ansible.builtin.unarchive:
+        src: /root/proxmorph-{{ proxmorph_version }}.tar.gz
+        dest: /root/proxmorph-{{ proxmorph_version }}
+        remote_src: true
+      # Nothing was downloaded or extracted in --check, so there's nothing to unpack.
+      when: not ansible_check_mode
+
+    # Run from the extracted files, so the installer downloads nothing itself.
+    # It copies itself to /opt/proxmorph and restarts pveproxy.
+    - name: Run the ProxMorph installer
+      ansible.builtin.command:
+        # The tarball ships install.sh without the executable bit.
+        cmd: bash ./install.sh install
+        chdir: /root/proxmorph-{{ proxmorph_version }}
+        stdin: ""
+      changed_when: true
+      when: not ansible_check_mode
+
+    # Installing from local files doesn't copy the installer into
+    # /opt/proxmorph; keep it there for status, default-theme, uninstall etc.
+    - name: Keep the installer on the node
+      ansible.builtin.copy:
+        src: /root/proxmorph-{{ proxmorph_version }}/install.sh
+        dest: /opt/proxmorph/install.sh
+        remote_src: true
+        mode: "0755"
+      when: not ansible_check_mode
+
+  always:
+    - name: Remove the downloaded release
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /root/proxmorph-{{ proxmorph_version }}.tar.gz
+        - /root/proxmorph-{{ proxmorph_version }}
+
+# --- Optional extras ---------------------------------------------------------
+# All three are no-ops in --check: the installer is the only thing that applies them.
+
+- name: Check the state of the optional extras
+  ansible.builtin.shell: |
+    set -u
+    [ -f /etc/proxmorph/auto-themes ] && echo auto=on || echo auto=off
+    if [ -f /opt/proxmorph/.sensors-enabled ] && grep -q '# ProxMorph Sensors' /usr/share/perl5/PVE/API2/Nodes.pm; then
+      echo sensors=on
+    else
+      echo sensors=off
+    fi
+    echo "font=$(cat /etc/proxmorph/font 2>/dev/null)"
+  args:
+    executable: /bin/bash
+  register: proxmorph_extras
+  changed_when: false
+  check_mode: false
+
+- name: Enable automatic light/dark theme entries
+  ansible.builtin.command: /opt/proxmorph/install.sh auto-theme enable
+  args:
+    stdin: ""
+  when: proxmorph_auto_theme and 'auto=off' in proxmorph_extras.stdout_lines
+  changed_when: true
+
+- name: Remove automatic light/dark theme entries
+  ansible.builtin.command: /opt/proxmorph/install.sh auto-theme disable
+  args:
+    stdin: ""
+  when: not proxmorph_auto_theme and 'auto=on' in proxmorph_extras.stdout_lines
+  changed_when: true
+
+- name: Install lm-sensors
+  ansible.builtin.apt:
+    name: lm-sensors
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  when: proxmorph_sensors
+
+- name: Enable hardware sensors on the Summary page
+  ansible.builtin.command: /opt/proxmorph/install.sh sensors enable
+  args:
+    # In a cluster it offers to copy this node's Nodes.pm to the others; every
+    # node runs this role itself, so decline.
+    stdin: "n"
+  when: proxmorph_sensors and 'sensors=off' in proxmorph_extras.stdout_lines
+  changed_when: true
+
+- name: Disable hardware sensors on the Summary page
+  ansible.builtin.command: /opt/proxmorph/install.sh sensors disable
+  args:
+    # In a cluster it offers to copy this node's Nodes.pm to the others; every
+    # node runs this role itself, so decline.
+    stdin: "n"
+  when: not proxmorph_sensors and 'sensors=on' in proxmorph_extras.stdout_lines
+  changed_when: true
+
+# Kept on the node so a re-run can tell whether the file changed.
+- name: Download the UI font
+  ansible.builtin.get_url:
+    url: "{{ proxmorph_font_url }}"
+    dest: /opt/proxmorph/ui-font{{ proxmorph_font_url | splitext | last }}
+    checksum: "{{ proxmorph_font_checksum }}"
+    mode: "0644"
+  register: proxmorph_font_file
+  when: proxmorph_font_family | length > 0
+
+- name: Set the UI font
+  ansible.builtin.command:
+    argv:
+      - /opt/proxmorph/install.sh
+      - font
+      - "{{ proxmorph_font_family }}"
+      - "{{ proxmorph_font_file.dest }}"
+    stdin: ""
+  when:
+    - proxmorph_font_family | length > 0
+    - not ansible_check_mode
+    - proxmorph_font_file is changed or ('font=' ~ proxmorph_font_family) not in proxmorph_extras.stdout_lines
+  changed_when: true
+
+- name: Remove the UI font
+  ansible.builtin.command: /opt/proxmorph/install.sh font none
+  args:
+    stdin: ""
+  when: proxmorph_font_family | length == 0 and 'font=' not in proxmorph_extras.stdout_lines
+  changed_when: true
