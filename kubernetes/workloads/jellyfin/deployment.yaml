@@ -63,6 +63,12 @@ spec:
               mountPath: /config
             - name: media
               mountPath: /data
+            # Transcode segments and image cache. Must be a real volume: left
+            # unmounted, /cache lives in the container's writable layer on the
+            # VM's small root disk, and one remux transcode fills it (DiskPressure
+            # evicts every pod on the node).
+            - name: cache
+              mountPath: /cache
             # Real-Debrid library from Decypharr (see workloads/decypharr). Same
             # path in every pod so its symlinks resolve; HostToContainer picks up
             # remounts after Decypharr restarts.
@@ -77,6 +83,11 @@ spec:
         - name: media
           persistentVolumeClaim:
             claimName: media-pvc
+        # On the k3s VM's 100 GB data disk, next to Decypharr's read cache.
+        - name: cache
+          hostPath:
+            path: /mnt/longhorn/jellyfin-cache
+            type: DirectoryOrCreate
         - name: debrid
           hostPath:
             path: /mnt/debrid
