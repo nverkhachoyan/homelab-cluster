@@ -45,5 +45,6 @@ echo "[6/6] Waiting for workload deployments"
 for app in decypharr filebrowser flaresolverr jellyfin jellyseerr kavita prowlarr qbittorrent radarr readarr sonarr; do
   kubectl -n media rollout status "deployment/${app}" --timeout=300s
 done
+kubectl -n notify rollout status deployment/notify-gateway --timeout=300s
 
 echo "Deploy complete."

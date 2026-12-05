@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# Speak a message on an Echo through Home Assistant's Alexa Devices integration.
+#
+#   alexa-notify "Build finished, 3 tests failed"
+#   alexa-notify --announce "Dinner's ready"   # announcement chime first
+#   alexa-notify --urgent "Prod is down"       # ignores quiet hours
+#
+# Config (environment, or the repo's .env; only HA_TOKEN is required):
+#   HA_TOKEN             Home Assistant long-lived access token
+#   HA_URL               default http://homeassistant:8123 (Tailscale MagicDNS)
+#   ALEXA_DEVICE         notify entity without the _speak/_announce suffix,
+#                        default notify.nver_s_room_nver_s_echo
+#   ALEXA_QUIET_HOURS    "START-END" in 24h local time, default 22-8; "" disables
+#
+# Exit codes: 0 sent, 1 error, 2 bad usage, 3 skipped (quiet hours).
+set -euo pipefail
+
+usage() {
+  sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'
+  exit 2
+}
+
+# Fall back to the repo .env for anything not already in the environment.
+repo_env="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)/.env"
+# .env may be a named pipe fed by a secrets manager, so read it only once.
+if [[ -e "$repo_env" ]]; then
+  env_contents="$(cat "$repo_env")"
+  for key in HA_URL HA_TOKEN ALEXA_DEVICE ALEXA_QUIET_HOURS; do
+    if [[ -z "${!key+set}" ]]; then
+      value="$(grep -E "^${key}=" <<<"$env_contents" | tail -n1 | cut -d= -f2- || true)"
+      if [[ -n "$value" ]]; then export "$key=$value"; fi
+    fi
+  done
+fi
+
+HA_URL="${HA_URL:-http://homeassistant:8123}"
+ALEXA_DEVICE="${ALEXA_DEVICE:-notify.nver_s_room_nver_s_echo}"
+ALEXA_QUIET_HOURS="${ALEXA_QUIET_HOURS-22-8}"
+
+urgent=false
+mode=speak
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --urgent) urgent=true; shift ;;
+    --announce) mode=announce; shift ;;
+    -h|--help) usage ;;
+    --) shift; break ;;
+    -*) echo "Unknown option: $1" >&2; usage ;;
+    *) break ;;
+  esac
+done
+
+message="$*"
+[[ -z "$message" ]] && usage
+: "${HA_TOKEN:?HA_TOKEN is not set (add it to the environment or the repo .env)}"
+
+# Quiet hours: a window like 22-8 wraps past midnight.
+if [[ "$urgent" == false && -n "${ALEXA_QUIET_HOURS:-}" ]]; then
+  start="${ALEXA_QUIET_HOURS%-*}"
+  end="${ALEXA_QUIET_HOURS#*-}"
+  hour=$((10#$(date +%H)))
+  if (( start > end )); then
+    (( hour >= start || hour < end )) && quiet=true || quiet=false
+  else
+    (( hour >= start && hour < end )) && quiet=true || quiet=false
+  fi
+  if [[ "$quiet" == true ]]; then
+    echo "Quiet hours (${ALEXA_QUIET_HOURS}); not sent. Use --urgent to override." >&2
+    exit 3
+  fi
+fi
+
+payload="$(jq -n --arg entity "${ALEXA_DEVICE}_${mode}" --arg message "$message" \
+  '{entity_id: $entity, message: $message}')"
+
+response="$(curl -sS -m 15 -w $'\n%{http_code}' -X POST "${HA_URL%/}/api/services/notify/send_message" \
+  -H "Authorization: Bearer ${HA_TOKEN}" \
+  -H 'Content-Type: application/json' \
+  --data "$payload")"
+status="${response##*$'\n'}"
+body="${response%$'\n'*}"
+
+if [[ "$status" != 2* ]]; then
+  echo "Home Assistant returned HTTP ${status}: ${body}" >&2
+  exit 1
+fi
+
+# HA answers 200 even when it skips an unavailable entity (e.g. while it
+# restarts); the response lists the entities it actually updated.
+if [[ "$(jq 'length' <<<"$body" 2>/dev/null)" == 0 ]]; then
+  echo "Not delivered: ${ALEXA_DEVICE}_${mode} is unavailable in Home Assistant (offline or restarting)" >&2
+  exit 1
+fi

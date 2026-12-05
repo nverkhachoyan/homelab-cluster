@@ -1,0 +1,81 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notify-gateway
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      app: notify-gateway
+  template:
+    metadata:
+      labels:
+        app: notify-gateway
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: notify-gateway
+          image: python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e
+          command: ["python", "-u", "/app/server.py"]
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: TZ
+              value: America/Los_Angeles
+            - name: PYTHONDONTWRITEBYTECODE
+              value: "1"
+            - name: HA_URL
+              value: http://192.168.1.252:8123
+            - name: ALEXA_DEVICE
+              value: notify.nver_s_room_nver_s_echo
+            - name: QUIET_HOURS
+              value: "22-8"
+            - name: HA_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: notify-gateway-secrets
+                  key: ha_token
+            - name: NOTIFY_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: notify-gateway-secrets
+                  key: api_token
+          resources:
+            requests:
+              cpu: "10m"
+              memory: "32Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: code
+              mountPath: /app
+              readOnly: true
+      volumes:
+        - name: code
+          configMap:
+            name: notify-gateway-code
