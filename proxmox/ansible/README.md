@@ -147,6 +147,24 @@ Camera logins are not in the repo. Create `/opt/frigate/.env` on the VM (mode
 `FRIGATE_DOORBELL_PASSWORD`, URL-encoded because they go into stream URLs.
 Without it, the playbook's config check fails.
 
+Pressing the doorbell raises a `doorbell` alert in Frigate. The doorbell POSTs
+its webhook to the small `doorbell-ring` container on port 8080, which creates
+the Frigate event. Its URL is `http://<vm>:8080/ring/<token>`, with the token
+from `/opt/frigate/ring.env`. The URL is stored in the doorbell (web interface:
+Settings > Surveillance > Push > For developers), so it has to be entered again
+after a doorbell reset or a rebuild of the VM. To see what arrives, run
+`docker logs doorbell-ring`.
+
+Frigate is patched for this (`files/doorbell-alert.patch`): on its own it only
+announces API events when they end, about a minute late, and folds a ring into
+any alert already in progress. The patch must fit the pinned release exactly. To
+upgrade, bump `frigate_version` and run the playbook. If the patch step fails,
+Frigate keeps running the old release; redo the patch against the new
+`frigate/review/maintainer.py`, or drop it if Frigate has fixed this.
+
+The web UI's self-signed certificate lives in `/opt/frigate/certs`. Phone apps
+remember it, so replacing it means reconnecting every phone.
+
 Frigate's web UI writes to `/opt/frigate/config/config.yml`, so the role only
 creates that file when it's missing. Later edits to `config.yml.j2` don't reach
 an existing install.

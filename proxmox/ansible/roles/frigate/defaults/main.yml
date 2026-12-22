@@ -5,3 +5,8 @@ frigate_dir: /opt/frigate
 frigate_media_disk: /dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-scsi1
 frigate_media_dir: /srv/frigate
 frigate_doorbell_ip: 192.168.1.62
+# Named after the release and the patch, so changing either rebuilds the file and
+# makes Compose recreate the container.
+frigate_patched_file: >-
+  {{ frigate_dir }}/maintainer-{{ frigate_version }}-{{
+  lookup('ansible.builtin.file', 'doorbell-alert.patch') | hash('sha256') | truncate(8, true, '') }}.py

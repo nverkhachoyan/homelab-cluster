@@ -1,0 +1,29 @@
+--- a/maintainer.py
++++ b/maintainer.py
+@@ -716,6 +716,16 @@
+ 
+             current_segment = self.active_review_segments.get(camera)
+ 
++            # homelab patch: a doorbell press gets its own alert, so it notifies
++            # even when an alert for the visitor is already in progress
++            if (
++                current_segment is not None
++                and topic == DetectionTypeEnum.api
++                and manual_info["label"] == "doorbell"
++            ):
++                self.forcibly_end_segment(camera)
++                current_segment = None
++
+             # Check if the current segment should be processed based on enabled settings
+             if current_segment:
+                 if (
+@@ -891,6 +901,9 @@
+                         elif manual_info["state"] == ManualEventState.complete:
+                             api_segment.last_alert_time = manual_info["end_time"]
+                             api_segment.last_detection_time = manual_info["end_time"]
++
++                        # homelab patch: announce the event now, not when it ends
++                        self._publish_segment_start(api_segment)
+                     else:
+                         logger.warning(
+                             f"Manual event API has been called for {camera}, but alerts and detections are disabled. This manual event will not appear as an alert or detection."

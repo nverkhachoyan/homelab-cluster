@@ -6,6 +6,7 @@
       - docker-compose
       - qemu-guest-agent
       - intel-gpu-tools
+      - patch
     install_recommends: false
     update_cache: true
     cache_valid_time: 3600
@@ -67,6 +68,58 @@
   ansible.builtin.command: mount {{ frigate_media_dir }}
   when: frigate_mounted.rc != 0
   changed_when: true
+
+- name: Install the doorbell ring receiver
+  ansible.builtin.copy:
+    src: doorbell_ring.py
+    dest: "{{ frigate_dir }}/doorbell_ring.py"
+    mode: "0644"
+
+# Part of the webhook URL stored in the doorbell, so it is generated only once.
+- name: Generate the webhook token
+  ansible.builtin.shell: |
+    set -eu
+    umask 077
+    echo "RING_TOKEN=$(openssl rand -hex 16)" > {{ frigate_dir }}/ring.env
+  args:
+    creates: "{{ frigate_dir }}/ring.env"
+
+- name: Copy the doorbell alert patch
+  ansible.builtin.copy:
+    src: doorbell-alert.patch
+    dest: "{{ frigate_dir }}/doorbell-alert.patch"
+    mode: "0644"
+
+# Frigate only announces API events when they end, which delays a ring by about
+# a minute. The patch is applied to the file from the pinned image; it must fit
+# exactly, so a Frigate upgrade that changes this code stops here.
+- name: Patch Frigate to announce doorbell presses right away
+  ansible.builtin.shell: |
+    set -euo pipefail
+    tmp=$(mktemp)
+    trap 'rm -f "$tmp" "$tmp.orig" "$tmp.rej"' EXIT
+    docker run --rm --entrypoint cat ghcr.io/blakeblackshear/frigate:{{ frigate_version }} \
+      /opt/frigate/frigate/review/maintainer.py > "$tmp"
+    patch --fuzz=0 "$tmp" {{ frigate_dir }}/doorbell-alert.patch
+    install -m 0644 "$tmp" {{ frigate_patched_file }}
+  args:
+    executable: /bin/bash
+    creates: "{{ frigate_patched_file }}"
+
+# Without this, Frigate makes a new certificate whenever its container is
+# recreated, and phone apps that remember the old one stop connecting.
+- name: Create a lasting self-signed certificate
+  ansible.builtin.shell: |
+    set -eu
+    umask 077
+    mkdir -p {{ frigate_dir }}/certs
+    cd {{ frigate_dir }}/certs
+    openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes \
+      -days 3650 -subj /CN=frigate \
+      -addext "subjectAltName=DNS:frigate,IP:{{ ansible_host }}" \
+      -keyout privkey.pem -out fullchain.pem
+  args:
+    creates: "{{ frigate_dir }}/certs/fullchain.pem"
 
 - name: Write the Compose file
   ansible.builtin.template:

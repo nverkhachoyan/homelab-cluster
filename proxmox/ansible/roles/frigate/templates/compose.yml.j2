@@ -16,6 +16,9 @@ services:
       - /etc/localtime:/etc/localtime:ro
       - {{ frigate_dir }}/config:/config
       - {{ frigate_media_dir }}:/media/frigate
+      - {{ frigate_dir }}/certs:/etc/letsencrypt/live/frigate:ro
+      # See files/doorbell-alert.patch.
+      - {{ frigate_patched_file }}:/opt/frigate/frigate/review/maintainer.py:ro
       - type: tmpfs
         target: /tmp/cache
         tmpfs:
@@ -28,3 +31,33 @@ services:
       options:
         max-size: 20m
         max-file: "3"
+
+  # Receives the doorbell's webhook when someone presses the button. Reuses the
+  # Frigate image for its Python; nothing else in it runs.
+  doorbell-ring:
+    container_name: doorbell-ring
+    image: ghcr.io/blakeblackshear/frigate:{{ frigate_version }}
+    restart: unless-stopped
+    entrypoint: ["python3", "/app/doorbell_ring.py"]
+    user: "65534:65534"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    healthcheck: # the image's own check looks for Frigate's web server
+      disable: true
+    env_file: ring.env
+    environment:
+      FRIGATE_EVENT_URL: http://frigate:5000/api/events/doorbell/doorbell/create
+      TZ: {{ frigate_timezone }}
+    volumes:
+      - {{ frigate_dir }}/doorbell_ring.py:/app/doorbell_ring.py:ro
+    ports:
+      - "8080:8080"
+    labels:
+      # Makes Compose recreate the container when the script changes.
+      script-hash: "{{ lookup('ansible.builtin.file', 'doorbell_ring.py') | hash('sha256') }}"
+    logging:
+      options:
+        max-size: 5m
+        max-file: "2"
