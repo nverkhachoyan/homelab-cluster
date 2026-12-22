@@ -1,0 +1,15 @@
+[Unit]
+Description=Limit which ports are reachable over Tailscale
+Before=tailscaled.service
+DefaultDependencies=no
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/tailscale-ports.nft
+ExecReload=/usr/sbin/nft -f /etc/tailscale-ports.nft
+
+[Install]
+WantedBy=multi-user.target
+RequiredBy=tailscaled.service

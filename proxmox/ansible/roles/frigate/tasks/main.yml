@@ -152,3 +152,6 @@
   failed_when: >-
     frigate_validate.rc != 0
     or 'not valid' in frigate_validate.stdout
+
+- name: Set up Tailscale
+  ansible.builtin.import_tasks: tailscale.yml

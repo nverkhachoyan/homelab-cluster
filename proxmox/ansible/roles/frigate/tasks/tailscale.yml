@@ -1,0 +1,47 @@
+# The rules go in before Tailscale does, so there is never an open moment.
+- name: Install nftables
+  ansible.builtin.apt:
+    name: nftables
+    install_recommends: false
+
+- name: Copy the Tailscale port rules
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    mode: "0644"
+  loop:
+    - { src: tailscale-ports.nft, dest: /etc/tailscale-ports.nft }
+    - { src: tailscale-ports.service, dest: /etc/systemd/system/tailscale-ports.service }
+  register: frigate_ts_rules
+
+- name: Load the Tailscale port rules
+  ansible.builtin.systemd_service:
+    name: tailscale-ports
+    enabled: true
+    state: "{{ 'restarted' if frigate_ts_rules is changed else 'started' }}"
+    daemon_reload: true
+
+- name: Add the Tailscale package key
+  ansible.builtin.get_url:
+    url: https://pkgs.tailscale.com/stable/debian/trixie.noarmor.gpg
+    dest: /usr/share/keyrings/tailscale-archive-keyring.gpg
+    mode: "0644"
+
+- name: Add the Tailscale package source
+  ansible.builtin.copy:
+    content: "deb [signed-by=/usr/share/keyrings/tailscale-archive-keyring.gpg] https://pkgs.tailscale.com/stable/debian trixie main\n"
+    dest: /etc/apt/sources.list.d/tailscale.list
+    mode: "0644"
+  register: frigate_ts_source
+
+- name: Install Tailscale
+  ansible.builtin.apt:
+    name: tailscale
+    update_cache: "{{ frigate_ts_source is changed }}"
+
+# Signing in is manual (see ansible/README.md), so no key is stored here.
+- name: Start Tailscale
+  ansible.builtin.systemd_service:
+    name: tailscaled
+    enabled: true
+    state: started

@@ -51,6 +51,7 @@ go2rtc:
   webrtc:
     candidates:
       - {{ ansible_host }}:8555
+      - {{ frigate_tailscale_ip }}:8555
 
 cameras:
   doorbell:

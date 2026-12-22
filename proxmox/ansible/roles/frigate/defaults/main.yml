@@ -10,3 +10,5 @@ frigate_doorbell_ip: 192.168.1.62
 frigate_patched_file: >-
   {{ frigate_dir }}/maintainer-{{ frigate_version }}-{{
   lookup('ansible.builtin.file', 'doorbell-alert.patch') | hash('sha256') | truncate(8, true, '') }}.py
+# Lets two-way talk work away from home. Set by Tailscale at sign-in.
+frigate_tailscale_ip: 100.67.100.63

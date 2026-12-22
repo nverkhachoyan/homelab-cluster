@@ -162,6 +162,13 @@ upgrade, bump `frigate_version` and run the playbook. If the patch step fails,
 Frigate keeps running the old release; redo the patch against the new
 `frigate/review/maintainer.py`, or drop it if Frigate has fixed this.
 
+Phones reach Frigate away from home over Tailscale. The machine is shared with
+family members' own Tailscale accounts, so `tailscale-ports.nft` allows only
+ports 8971 and 8555 on that interface; SSH works from the LAN only. Signing in
+is manual after a rebuild: run
+`sudo tailscale up --accept-dns=false --hostname=frigate` on the VM, disable key
+expiry in the admin console, and update `frigate_tailscale_ip` if it changed.
+
 The web UI's self-signed certificate lives in `/opt/frigate/certs`. Phone apps
 remember it, so replacing it means reconnecting every phone.
 

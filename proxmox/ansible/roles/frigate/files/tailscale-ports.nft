@@ -1,0 +1,16 @@
+# Only Frigate's web UI and WebRTC are reachable over Tailscale, because the
+# machine is shared with other people's Tailscale accounts. Runs before Docker's
+# port redirects (dstnat, -100), which would otherwise bypass it.
+table inet tailscale_ports
+delete table inet tailscale_ports
+table inet tailscale_ports {
+  chain prerouting {
+    type filter hook prerouting priority -150; policy accept;
+    iifname != "tailscale0" accept
+    ct state established,related accept
+    meta l4proto { icmp, ipv6-icmp } accept
+    tcp dport { 8971, 8555 } accept
+    udp dport 8555 accept
+    drop
+  }
+}
