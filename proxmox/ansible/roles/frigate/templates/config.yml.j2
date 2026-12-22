@@ -83,3 +83,9 @@ cameras:
         - car
         - dog
         - cat
+      # Ignore cars on the street. They're so small that Frigate keeps losing and
+      # finding them again, and each time sends a new alert. In pixels of the
+      # detect stream: street cars are under 1600, driveway cars over 5000.
+      filters:
+        car:
+          min_area: 2500
