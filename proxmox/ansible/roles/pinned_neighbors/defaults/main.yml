@@ -1,0 +1,2 @@
+# Every other node in the cluster.
+pinned_neighbors_peers: "{{ groups['proxmox_nodes'] | reject('equalto', inventory_hostname) | list }}"

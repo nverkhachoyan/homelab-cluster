@@ -1,17 +1,23 @@
 all:
   children:
+    # lan_mac is vmbr0's MAC address; the pinned_neighbors role uses it.
     proxmox_nodes:
       hosts:
         zeus:
           ansible_host: 192.168.1.80
+          lan_mac: "ac:e2:d3:0d:f7:35"
         apollo:
           ansible_host: 192.168.1.146
+          lan_mac: "ac:e2:d3:0d:c4:f9"
         athena:
           ansible_host: 192.168.1.127
+          lan_mac: "ac:e2:d3:15:9f:14"
         hera:
           ansible_host: 192.168.1.77
+          lan_mac: "10:e7:c6:16:4c:85"
         poseidon:
           ansible_host: 192.168.1.81
+          lan_mac: "ac:e2:d3:0e:31:62"
       vars:
         ansible_user: root
     # Nodes whose iGPU is split into GVT-g virtual GPUs for VMs.

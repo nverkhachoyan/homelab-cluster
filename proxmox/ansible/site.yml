@@ -2,6 +2,8 @@
   hosts: proxmox_nodes
   gather_facts: false
   roles:
+    - role: pinned_neighbors
+      tags: pinned_neighbors
     - headless_display
     - virgl_host
     - role: proxmorph

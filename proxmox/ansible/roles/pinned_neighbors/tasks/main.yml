@@ -1,0 +1,40 @@
+# A wrong MAC here would cut this node off from the others, so check it first.
+- name: Read this node's MAC address
+  ansible.builtin.command: cat /sys/class/net/vmbr0/address
+  register: pinned_neighbors_mac
+  changed_when: false
+  check_mode: false
+
+- name: Check that the inventory has the right MAC address
+  ansible.builtin.assert:
+    that: pinned_neighbors_mac.stdout == lan_mac
+    fail_msg: "lan_mac in inventory.yml is {{ lan_mac }}, but vmbr0 has {{ pinned_neighbors_mac.stdout }}"
+    quiet: true
+
+- name: Pin the other nodes whenever the bridge comes up
+  ansible.builtin.template:
+    src: pinned-neighbors.j2
+    dest: /etc/network/if-up.d/pinned-neighbors
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Read the current pins
+  ansible.builtin.command: ip neigh show dev vmbr0 nud permanent
+  register: pinned_neighbors_current
+  changed_when: false
+  check_mode: false
+
+- name: Pin the other nodes now
+  ansible.builtin.command: /etc/network/if-up.d/pinned-neighbors
+  environment:
+    IFACE: vmbr0
+  when: >-
+    pinned_neighbors_peers
+    | map('extract', hostvars)
+    | map(attribute='ansible_host')
+    | zip(pinned_neighbors_peers | map('extract', hostvars, 'lan_mac'))
+    | map('join', ' lladdr ')
+    | reject('in', pinned_neighbors_current.stdout)
+    | list | length > 0
+  changed_when: true

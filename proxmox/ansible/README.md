@@ -24,6 +24,26 @@ The inventory uses IPs because node hostnames don't resolve on the LAN.
 
 ## Roles
 
+### `pinned_neighbors`
+
+Pins every other node's MAC address on each node. Without it, any device on the
+LAN that announces a node's IP takes over that node's traffic for about 9
+seconds, long enough for the node to drop out of the cluster. A Tuya device
+that wakes up claiming 192.168.1.80 did this to zeus several times a day.
+
+- Persistent: `/etc/network/if-up.d/pinned-neighbors` runs whenever `vmbr0`
+  comes up.
+- Live: runs the same script when a pin is missing. No network restart.
+
+The MAC addresses are `lan_mac` in `inventory.yml`. The role stops if a node's
+own MAC doesn't match. After replacing a node or its network card, update
+`lan_mac` and run `site.yml --tags pinned_neighbors` on all nodes. Until then
+the other nodes can't reach it. To unpin one by hand:
+`ip neigh del <ip> dev vmbr0`.
+
+Only the nodes are protected. Guests, phones and laptops still believe a false
+announcement.
+
 ### `headless_display`
 
 Keeps a display output driven with no monitor attached, so Intel AMT KVM
