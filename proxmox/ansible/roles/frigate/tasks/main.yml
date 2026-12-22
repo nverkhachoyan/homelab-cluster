@@ -19,6 +19,14 @@
     - qemu-guest-agent
     - docker
 
+# Debian's cloud image starts a login prompt on ttyS0, but this VM has no serial
+# port. The prompt fails and restarts every 10 seconds, filling the journal.
+- name: Turn off the serial login prompt
+  ansible.builtin.systemd_service:
+    name: serial-getty@ttyS0.service
+    state: stopped
+    masked: true
+
 - name: Read the current time zone
   ansible.builtin.command: timedatectl show -p Timezone --value
   register: frigate_current_tz
