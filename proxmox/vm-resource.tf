@@ -71,6 +71,7 @@ resource "proxmox_virtual_environment_vm" "vms" {
     content {
       datastore_id = try(disk.value.datastore_id, "local-lvm")
       discard      = try(disk.value.discard, null)
+      import_from  = try(disk.value.import_from, null)
       interface    = disk.value.interface
       iothread     = try(disk.value.iothread, null)
       size         = try(disk.value.size, null)

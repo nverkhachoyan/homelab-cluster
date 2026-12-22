@@ -1,0 +1,101 @@
+- name: Install Docker and the guest agent
+  ansible.builtin.apt:
+    name:
+      - docker.io
+      - docker-cli
+      - docker-compose
+      - qemu-guest-agent
+      - intel-gpu-tools
+    install_recommends: false
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Start the guest agent and Docker
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    state: started
+  loop:
+    - qemu-guest-agent
+    - docker
+
+- name: Read the current time zone
+  ansible.builtin.command: timedatectl show -p Timezone --value
+  register: frigate_current_tz
+  changed_when: false
+
+- name: Set the time zone
+  ansible.builtin.command: timedatectl set-timezone {{ frigate_timezone }}
+  when: frigate_current_tz.stdout != frigate_timezone
+  changed_when: true
+
+# blkid exits 2 when the disk has no filesystem. Any other failure stops here,
+# so a disk that already holds recordings is never reformatted.
+- name: Look for a filesystem on the recordings disk
+  ansible.builtin.command: blkid -p -o value -s TYPE {{ frigate_media_disk }}
+  register: frigate_media_fs
+  changed_when: false
+  failed_when: frigate_media_fs.rc not in [0, 2]
+
+- name: Format the recordings disk
+  ansible.builtin.command: mkfs.ext4 -m 0 -L frigate-media {{ frigate_media_disk }}
+  when: frigate_media_fs.rc == 2
+  changed_when: true
+
+- name: Create the directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: "0755"
+  loop:
+    - "{{ frigate_dir }}/config"
+    - "{{ frigate_media_dir }}"
+
+# No nofail: without its disk, Frigate would record onto the system disk.
+- name: Mount the recordings disk at boot
+  ansible.builtin.lineinfile:
+    path: /etc/fstab
+    regexp: "^LABEL=frigate-media\\s"
+    line: "LABEL=frigate-media {{ frigate_media_dir }} ext4 defaults,noatime 0 2"
+
+- name: Check whether the recordings disk is mounted
+  ansible.builtin.command: mountpoint -q {{ frigate_media_dir }}
+  register: frigate_mounted
+  changed_when: false
+  failed_when: false
+
+- name: Mount the recordings disk
+  ansible.builtin.command: mount {{ frigate_media_dir }}
+  when: frigate_mounted.rc != 0
+  changed_when: true
+
+- name: Write the Compose file
+  ansible.builtin.template:
+    src: compose.yml.j2
+    dest: "{{ frigate_dir }}/compose.yml"
+    mode: "0644"
+
+# Frigate's web UI edits this file, so it is only seeded, never overwritten.
+- name: Seed the Frigate config
+  ansible.builtin.template:
+    src: config.yml.j2
+    dest: "{{ frigate_dir }}/config/config.yml"
+    mode: "0600"
+    force: false
+
+# Compose recreates the container by itself when compose.yml changed.
+- name: Start Frigate
+  ansible.builtin.command: docker compose up -d
+  args:
+    chdir: "{{ frigate_dir }}"
+  register: frigate_up
+  changed_when: "'Started' in frigate_up.stderr or 'Created' in frigate_up.stderr"
+
+# With an invalid config Frigate starts in safe mode: it reports healthy but
+# records nothing. The validator exits 0 even then, so match its message.
+- name: Check that Frigate accepts its config
+  ansible.builtin.command: docker exec -w /opt/frigate frigate python3 -m frigate --validate-config
+  register: frigate_validate
+  changed_when: false
+  failed_when: >-
+    frigate_validate.rc != 0
+    or 'not valid' in frigate_validate.stdout

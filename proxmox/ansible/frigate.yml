@@ -1,0 +1,8 @@
+# Configures the Frigate VM (a guest, not a Proxmox node), so it is kept out of
+# site.yml.
+- name: Configure the Frigate camera recorder
+  hosts: frigate
+  gather_facts: false
+  become: true
+  roles:
+    - frigate

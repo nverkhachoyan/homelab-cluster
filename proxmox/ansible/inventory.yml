@@ -28,3 +28,9 @@ all:
         athena:
         hera:
         poseidon:
+    # Guest VMs, configured by their own playbooks rather than site.yml.
+    guests:
+      hosts:
+        frigate:
+          ansible_host: 192.168.1.107
+          ansible_user: nverk

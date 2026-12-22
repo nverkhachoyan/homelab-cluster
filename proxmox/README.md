@@ -22,7 +22,7 @@ State is stored in S3:
 - `sdn.tf`: brownfield Proxmox SDN resources
 - `vm-resource.tf`: direct Proxmox VM resources for imported VMs
 - `hardware-mappings.tf`: cluster PCI resource mappings (the zeus iGPU for
-  GVT-g virtual GPUs)
+  GVT-g virtual GPUs, the poseidon iGPU passed through whole to Frigate)
 - `inventory.tf`: merged VM inventory map
 - `inventory-*.tf`: grouped VM inventory by role; split these further if a role
   grows too large to scan comfortably
@@ -160,6 +160,7 @@ Managed/imported:
 - running k3s VM
 - running appliance VMs imported for Proxmox inventory and drift control
 - general-purpose server VMs (`inventory-general.tf`, e.g. `akademos`)
+- the Frigate VM on poseidon and its `igpu-poseidon` PCI mapping
 - the `igpu` PCI mapping and the k3s VM's GVT-g virtual GPU (Jellyfin Quick Sync)
 
 Not managed: throwaway or experimental VMs (such as desktop distro test VMs),

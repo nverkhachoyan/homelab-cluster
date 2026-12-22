@@ -12,8 +12,10 @@
 - name: Force the headless display output on for the running kernel
   ansible.builtin.shell: |
     set -eu
-    connector=$(ls -d /sys/class/drm/card*-{{ headless_display_connector }} | head -n1)
-    if [ "$(cat "$connector/status")" = connected ]; then
+    connector=$(ls -d /sys/class/drm/card*-{{ headless_display_connector }} 2>/dev/null | head -n1)
+    if [ -z "$connector" ]; then
+      echo "no connector: iGPU is passed through to a VM"
+    elif [ "$(cat "$connector/status")" = connected ]; then
       echo unchanged
     else
       echo on > "$connector/status"

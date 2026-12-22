@@ -19,3 +19,21 @@ resource "proxmox_hardware_mapping_pci" "igpu" {
     },
   ]
 }
+
+# poseidon hands its whole iGPU to the Frigate VM (video decoding and object
+# detection). The node itself then has no display, so AMT KVM shows nothing
+# while that VM runs; AMT power control still works.
+resource "proxmox_hardware_mapping_pci" "igpu_poseidon" {
+  name    = "igpu-poseidon"
+  comment = "Intel HD Graphics 530 iGPU, passed through whole to Frigate"
+
+  map = [
+    {
+      node         = "poseidon"
+      path         = "0000:00:02.0"
+      id           = "8086:1912"
+      subsystem_id = "103c:829a"
+      iommu_group  = 0
+    },
+  ]
+}

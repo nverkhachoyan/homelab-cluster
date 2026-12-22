@@ -39,6 +39,10 @@ This only covers Linux. Firmware screens (HP logo, F10 setup, GRUB) need a
 DisplayPort EDID dummy plug. If a plug ends up on a port other than DP-1, set
 `headless_display_connector` for that host in `inventory.yml`.
 
+On poseidon the iGPU belongs to the Frigate VM while that VM runs, so the node
+has no output to force and AMT KVM can't show its screen. AMT power control
+still works. The role skips the live step there.
+
 ### `virgl_host`
 
 Installs `libgl1` and `libegl1`, which QEMU needs to start a VM with
@@ -123,6 +127,29 @@ power, `OB` on battery).
 
 The nodes don't power back on by themselves when mains power returns, because
 the UPS never cut their power. Use AMT to power them on.
+
+## Frigate VM
+
+`frigate.yml` configures the `frigate` guest VM (camera recorder) and is
+separate from `site.yml`, which only covers the nodes:
+
+```sh
+uvx --from ansible-core ansible-playbook frigate.yml
+```
+
+It logs in as `nverk` with the default SSH key, so unlock that first
+(`ssh-add ~/.ssh/id_ed25519`). It installs Docker, formats the recordings disk
+if it's blank, and runs the release pinned in
+`roles/frigate/defaults/main.yml`.
+
+Camera logins are not in the repo. Create `/opt/frigate/.env` on the VM (mode
+0600, owned by root) with `FRIGATE_DOORBELL_USER` and
+`FRIGATE_DOORBELL_PASSWORD`, URL-encoded because they go into stream URLs.
+Without it, the playbook's config check fails.
+
+Frigate's web UI writes to `/opt/frigate/config/config.yml`, so the role only
+creates that file when it's missing. Later edits to `config.yml.j2` don't reach
+an existing install.
 
 ## Adding a Role
 

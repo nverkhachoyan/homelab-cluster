@@ -1,5 +1,44 @@
 locals {
   appliance_vms = {
+    # Camera recorder (NVR). The guest is configured by ansible/frigate.yml.
+    frigate = {
+      node_name  = "poseidon"
+      vm_id      = 104
+      name       = "frigate"
+      tags       = ["frigate"]
+      on_boot    = true
+      started    = true
+      bios       = "ovmf"
+      machine    = "q35"
+      boot_order = ["scsi0"]
+      # The cloud image has no guest agent until Ansible installs it.
+      agent = { enabled = true, wait_for_ip = { disabled = true } }
+      cpu   = { cores = 4, sockets = 1, type = "host" }
+      # No ballooning: PCI passthrough pins all guest memory.
+      memory   = { dedicated = 4096 }
+      efi_disk = { pre_enrolled_keys = false }
+      disks = [
+        # Downloaded to poseidon by hand and checked against Debian's SHA512SUMS;
+        # the API token can't download images (needs Sys.Modify).
+        { interface = "scsi0", size = 20, discard = "on", iothread = true, ssd = true, import_from = "local:import/debian-13-generic-amd64-20261217-2695.qcow2" },
+        # Recordings. Sized so poseidon's 141 GB thin pool isn't overcommitted.
+        { interface = "scsi1", size = 86, discard = "on", iothread = true, ssd = true },
+      ]
+      network_devices = [
+        { bridge = "vmbr0", firewall = true, mac_address = "BC:24:11:F4:16:A7", model = "virtio" },
+      ]
+      initialization = {
+        ipv4         = { address = "dhcp" }
+        user_account = { username = "nverk", keys = local.default_ssh_keys_with_comment }
+      }
+      operating_system = { type = "l26" }
+
+      # Whole-iGPU passthrough for video decoding and OpenVINO detection.
+      hostpci = [
+        { device = "hostpci0", mapping = proxmox_hardware_mapping_pci.igpu_poseidon.name, pcie = true },
+      ]
+    }
+
     home_assistant = {
       node_name  = "apollo"
       vm_id      = 107

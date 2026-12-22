@@ -1,0 +1,30 @@
+# {{ ansible_managed }}
+services:
+  frigate:
+    container_name: frigate
+    image: ghcr.io/blakeblackshear/frigate:{{ frigate_version }}
+    restart: unless-stopped
+    stop_grace_period: 30s
+    shm_size: 256mb
+    devices:
+      - /dev/dri/renderD128:/dev/dri/renderD128
+    # Camera logins (root-only, created by hand; see ansible/README.md).
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+      - {{ frigate_dir }}/config:/config
+      - {{ frigate_media_dir }}:/media/frigate
+      - type: tmpfs
+        target: /tmp/cache
+        tmpfs:
+          size: 1000000000
+    ports:
+      - "8971:8971" # web UI (login required)
+      - "8555:8555/tcp" # WebRTC live view
+      - "8555:8555/udp"
+    logging:
+      options:
+        max-size: 20m
+        max-file: "3"
