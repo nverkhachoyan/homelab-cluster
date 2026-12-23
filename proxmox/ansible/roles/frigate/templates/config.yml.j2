@@ -1,7 +1,11 @@
 version: 0.18-0
 
+# Home Assistant's broker. Frigate retries in the background if it's down.
 mqtt:
-  enabled: false
+  enabled: true
+  host: {{ frigate_home_assistant_ip }}
+  user: frigate
+  password: "{FRIGATE_MQTT_PASSWORD}"
 
 ffmpeg:
   hwaccel_args: preset-vaapi

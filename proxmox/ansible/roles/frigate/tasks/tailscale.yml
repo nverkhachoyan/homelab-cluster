@@ -4,21 +4,26 @@
     name: nftables
     install_recommends: false
 
-- name: Copy the Tailscale port rules
-  ansible.builtin.copy:
-    src: "{{ item.src }}"
-    dest: "{{ item.dest }}"
+- name: Write the port rules
+  ansible.builtin.template:
+    src: tailscale-ports.nft.j2
+    dest: /etc/tailscale-ports.nft
     mode: "0644"
-  loop:
-    - { src: tailscale-ports.nft, dest: /etc/tailscale-ports.nft }
-    - { src: tailscale-ports.service, dest: /etc/systemd/system/tailscale-ports.service }
+    validate: /usr/sbin/nft -c -f %s
   register: frigate_ts_rules
 
-- name: Load the Tailscale port rules
+- name: Copy the port rules service
+  ansible.builtin.copy:
+    src: tailscale-ports.service
+    dest: /etc/systemd/system/tailscale-ports.service
+    mode: "0644"
+  register: frigate_ts_service
+
+- name: Load the port rules
   ansible.builtin.systemd_service:
     name: tailscale-ports
     enabled: true
-    state: "{{ 'restarted' if frigate_ts_rules is changed else 'started' }}"
+    state: "{{ 'restarted' if frigate_ts_rules is changed or frigate_ts_service is changed else 'started' }}"
     daemon_reload: true
 
 - name: Add the Tailscale package key

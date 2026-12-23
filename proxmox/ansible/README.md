@@ -164,7 +164,8 @@ if it's blank, and runs the release pinned in
 
 Camera logins are not in the repo. Create `/opt/frigate/.env` on the VM (mode
 0600, owned by root) with `FRIGATE_DOORBELL_USER` and
-`FRIGATE_DOORBELL_PASSWORD`, URL-encoded because they go into stream URLs.
+`FRIGATE_DOORBELL_PASSWORD`, URL-encoded because they go into stream URLs, and
+`FRIGATE_MQTT_PASSWORD` (see Home Assistant below).
 Without it, the playbook's config check fails.
 
 Pressing the doorbell raises a `doorbell` alert in Frigate. The doorbell POSTs
@@ -182,8 +183,21 @@ upgrade, bump `frigate_version` and run the playbook. If the patch step fails,
 Frigate keeps running the old release; redo the patch against the new
 `frigate/review/maintainer.py`, or drop it if Frigate has fixed this.
 
+Home Assistant connects to Frigate with the
+[Frigate integration](https://github.com/blakeblackshear/frigate-hass-integration),
+installed from Settings > Marketplace. Three things have to line up:
+
+- Frigate sends events to the Mosquitto app on Home Assistant, using the
+  `frigate` login from that app's options.
+- The integration logs in to `https://<vm>:8971` as Frigate's view-only
+  `homeassistant` user, with SSL verification off (self-signed certificate).
+- Home Assistant reads live video from port 8554. Those streams have no login,
+  so `tailscale-ports.nft.j2` blocks that port for everyone else. If Home
+  Assistant's address changes, update `frigate_home_assistant_ip` and the MQTT
+  `host` in the live config.
+
 Phones reach Frigate away from home over Tailscale. The machine is shared with
-family members' own Tailscale accounts, so `tailscale-ports.nft` allows only
+family members' own Tailscale accounts, so `tailscale-ports.nft.j2` allows only
 ports 8971 and 8555 on that interface; SSH works from the LAN only. Signing in
 is manual after a rebuild: run
 `sudo tailscale up --accept-dns=false --hostname=frigate` on the VM, disable key

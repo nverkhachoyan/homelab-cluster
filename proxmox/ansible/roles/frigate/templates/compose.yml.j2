@@ -27,6 +27,7 @@ services:
       - "8971:8971" # web UI (login required)
       - "8555:8555/tcp" # WebRTC live view
       - "8555:8555/udp"
+      - "8554:8554" # RTSP for Home Assistant only (see tailscale-ports.nft.j2)
     logging:
       options:
         max-size: 20m

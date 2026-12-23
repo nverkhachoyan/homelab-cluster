@@ -129,6 +129,10 @@
   args:
     creates: "{{ frigate_dir }}/certs/fullchain.pem"
 
+# Before Frigate starts, so its ports are never open without the port rules.
+- name: Set up the port rules and Tailscale
+  ansible.builtin.import_tasks: tailscale.yml
+
 - name: Write the Compose file
   ansible.builtin.template:
     src: compose.yml.j2
@@ -160,6 +164,3 @@
   failed_when: >-
     frigate_validate.rc != 0
     or 'not valid' in frigate_validate.stdout
-
-- name: Set up Tailscale
-  ansible.builtin.import_tasks: tailscale.yml

@@ -1,6 +1,6 @@
 [Unit]
-Description=Limit which ports are reachable over Tailscale
-Before=tailscaled.service
+Description=Limit which ports are reachable over Tailscale and the LAN
+Before=tailscaled.service docker.service
 DefaultDependencies=no
 After=local-fs.target
 
