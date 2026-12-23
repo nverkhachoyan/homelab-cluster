@@ -42,6 +42,11 @@ snapshots:
   retain:
     default: 14
 
+# Names people whose faces were taught in Fregata or the web UI.
+face_recognition:
+  enabled: true
+  model_size: small
+
 # The rtsp:// sources are only for two-way talk; recording uses the http ones.
 # Frigate fills in {FRIGATE_*} from {{ frigate_dir }}/.env.
 go2rtc:

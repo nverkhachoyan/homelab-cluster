@@ -196,6 +196,11 @@ installed from Settings > Marketplace. Three things have to line up:
   Assistant's address changes, update `frigate_home_assistant_ip` and the MQTT
   `host` in the live config.
 
+Face recognition downloads its models the first time Frigate starts with it
+enabled, but only loads them at startup. After a rebuild, restart Frigate once
+the files are in `/opt/frigate/config/model_cache/facedet`, or nobody is ever
+recognized. The taught faces are in `clips/faces` on the recordings disk.
+
 Phones reach Frigate away from home over Tailscale. The machine is shared with
 family members' own Tailscale accounts, so `tailscale-ports.nft.j2` allows only
 ports 8971 and 8555 on that interface; SSH works from the LAN only. Signing in
