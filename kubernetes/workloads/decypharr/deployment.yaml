@@ -38,6 +38,8 @@ spec:
               sed "s/__REALDEBRID_API_TOKEN__/$REALDEBRID_API_TOKEN/g" /seed/config.json > /app/config.json;
               mkdir -p /cache/dfs && chown -R 1000:1000 /cache;
               mkdir -p /mnt/debrid/rd && chown 1000:1000 /mnt/debrid/rd;
+              mkdir -p /data/data/debrid /data/data/media/movies-debrid /data/data/media/tv-debrid;
+              chown 1000:1000 /data /data/data /data/data/debrid /data/data/media /data/data/media/movies-debrid /data/data/media/tv-debrid;
               if [ ! -f /app/auth.json ]; then
               printf '{"api_token":"%s","token_only":true}\n' "$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')" > /app/auth.json;
               elif ! grep -q '"token_only"' /app/auth.json; then
@@ -59,14 +61,6 @@ spec:
               mountPath: /cache
             - name: debrid-mount
               mountPath: /mnt/debrid
-        # Symlinks for Sonarr/Radarr land here, on the shared NFS media volume.
-        - name: make-download-folder
-          image: cy01/blackhole@sha256:1fb75ea43e4f47b3f8c387178e880d79b1d73c7aab4ba6f7e1f4fa484711e450
-          command: ["sh", "-c", "mkdir -p /data/data/debrid"]
-          securityContext:
-            runAsUser: 1000
-            runAsGroup: 1000
-          volumeMounts:
             - name: media-volume
               mountPath: /data
       containers:
@@ -146,9 +140,11 @@ spec:
         - name: seed-config
           configMap:
             name: decypharr-seed-config
+        # Shared local symlink storage on the k3s VM's 100 GB data disk.
         - name: media-volume
-          persistentVolumeClaim:
-            claimName: media-pvc
+          hostPath:
+            path: /mnt/longhorn/media
+            type: DirectoryOrCreate
         # Shared with Jellyfin, Sonarr and Radarr at the same path, so symlink
         # targets resolve identically everywhere. This stays a plain directory;
         # Decypharr mounts FUSE *inside* it at /mnt/debrid/rd. Consumers that bind

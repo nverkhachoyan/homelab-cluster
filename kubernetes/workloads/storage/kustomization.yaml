@@ -3,5 +3,3 @@ kind: Kustomization
 
 resources:
   - local-path-wffc-sc.yaml
-  - media-pv.yaml
-  - media-pvc.yaml

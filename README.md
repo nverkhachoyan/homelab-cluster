@@ -5,13 +5,12 @@ Minimal homelab setup for media workloads
 ## Stack
 
 - Platform: MetalLB, Traefik, Cloudflared, Intel GPU device plugin
-- Workloads: Radarr, Sonarr, Readarr, Prowlarr, FlareSolverr, Jellyfin, Jellyseerr, Kavita, qBittorrent, Decypharr, Filebrowser
+- Workloads: Radarr, Sonarr, Prowlarr, FlareSolverr, Decypharr, Jellyfin, Jellyseerr
 - Notifications: `notify-gateway` at `notify.nverk.me` (namespace `notify`) lets external agents speak on the Echo through Home Assistant with a shared bearer token; `scripts/alexa-notify` does the same from local machines over Tailscale
 - Streaming: Decypharr adds Real-Debrid content as symlinks into a FUSE mount, so Sonarr/Radarr can import titles without downloading them
-- Network privacy: qBittorrent runs through a Gluetun sidecar using Proton VPN WireGuard and Proton VPN port forwarding
 - Hardware transcoding: Jellyfin uses Intel Quick Sync through a GVT-g virtual GPU on zeus, exposed to pods by the Intel GPU device plugin
 - Storage:
-  - Shared media data on NFS (`media-pv` / `media-pvc`)
+  - Media symlinks and streaming/transcode caches on the k3s VM's local 100 GB data disk (`/mnt/longhorn/`)
   - App config PVCs on k3s `local-path`
 - Proxmox: OpenTofu definitions for brownfield VM import under `proxmox/`
 
