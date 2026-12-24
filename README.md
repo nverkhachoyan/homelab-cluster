@@ -5,7 +5,7 @@ Minimal homelab setup for media workloads
 ## Stack
 
 - Platform: MetalLB, Traefik, Cloudflared, Intel GPU device plugin
-- Workloads: Radarr, Sonarr, Prowlarr, FlareSolverr, Decypharr, Jellyfin, Jellyseerr
+- Workloads: Radarr, Sonarr, Prowlarr, Decypharr, Jellyfin, Jellyseerr
 - Notifications: `notify-gateway` at `notify.nverk.me` (namespace `notify`) lets external agents speak on the Echo through Home Assistant with a shared bearer token
 - Streaming: Decypharr adds Real-Debrid content as symlinks into a FUSE mount, so Sonarr/Radarr can import titles without downloading them
 - Hardware transcoding: Jellyfin uses Intel Quick Sync through a GVT-g virtual GPU on zeus, exposed to pods by the Intel GPU device plugin

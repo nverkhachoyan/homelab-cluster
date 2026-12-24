@@ -42,7 +42,7 @@ echo "[5/6] Applying storage + workloads"
 kubectl apply -k "${REPO_ROOT}/kubernetes/workloads"
 
 echo "[6/6] Waiting for workload deployments"
-for app in decypharr flaresolverr jellyfin jellyseerr prowlarr radarr sonarr; do
+for app in decypharr jellyfin jellyseerr prowlarr radarr sonarr; do
   kubectl -n media rollout status "deployment/${app}" --timeout=300s
 done
 kubectl -n notify rollout status deployment/notify-gateway --timeout=300s
