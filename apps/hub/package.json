@@ -1,0 +1,10 @@
+{
+  "name": "homelab-hub",
+  "private": true,
+  "packageManager": "pnpm@12.28.0",
+  "scripts": {
+    "dev": "pnpm --filter @hub/api dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck"
+  }
+}

@@ -1,13 +1,13 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: nodered
+  name: hub
 spec:
   selector:
-    app: nodered
+    app: hub
   ports:
     - name: http
-      port: 1880
+      port: 8080
       targetPort: http
     - name: alexa-proxy
       port: 3456

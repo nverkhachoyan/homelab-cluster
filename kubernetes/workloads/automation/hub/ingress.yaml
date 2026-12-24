@@ -1,7 +1,7 @@
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: notify-gateway
+  name: hub-ingress
   annotations:
     traefik.ingress.kubernetes.io/router.entrypoints: web
 spec:
@@ -14,6 +14,16 @@ spec:
             pathType: Prefix
             backend:
               service:
-                name: notify-gateway
+                name: hub
+                port:
+                  number: 8080
+    - host: hub.nverk.me
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: hub
                 port:
                   number: 8080

@@ -185,7 +185,7 @@ Frigate keeps running the old release; redo the patch against the new
 
 Frigate publishes events over Tailscale to the Mosquitto MQTT broker on
 `k3s-server-01` (`100.115.227.90:31883`) using the `frigate` login, where
-Node-RED subscribes to doorbell ring events to announce them on the Echo.
+`homelab-hub` subscribes to doorbell ring events to announce them on the Echo.
 
 Face recognition downloads its models the first time Frigate starts with it
 enabled, but only loads them at startup. After a rebuild, restart Frigate once

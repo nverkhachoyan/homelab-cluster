@@ -6,4 +6,4 @@ namespace: automation
 resources:
   - namespace.yaml
   - mosquitto
-  - nodered
+  - hub

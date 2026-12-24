@@ -1,11 +1,11 @@
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: nodered-data-pvc-lp
+  name: hub-data-pvc-lp
 spec:
   accessModes:
     - ReadWriteOnce
   storageClassName: local-path-wffc
   resources:
     requests:
-      storage: 1Gi
+      storage: 256Mi

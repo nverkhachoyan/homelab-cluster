@@ -6,8 +6,7 @@ Minimal homelab setup for media workloads
 
 - Platform: MetalLB, Traefik, Cloudflared, Intel GPU device plugin
 - Workloads: Radarr, Sonarr, Prowlarr, Decypharr, Jellyfin, Jellyseerr
-- Automation: Mosquitto (MQTT broker for Frigate) and Node-RED (Alexa Echo TTS + doorbell ring announcements) in namespace `automation`
-- Notifications: `notify-gateway` at `notify.nverk.me` (namespace `notify`) lets external agents speak on the Echo through Node-RED with a shared bearer token
+- Automation & Notifications (`apps/hub`, namespace `automation`): Mosquitto (MQTT broker for Frigate) and `homelab-hub` (`hub.nverk.me` / `notify.nverk.me`) handling Alexa Echo speech/announcements (REST + MCP) and Frigate doorbell announcements
 - Streaming: Decypharr adds Real-Debrid content as symlinks into a FUSE mount, so Sonarr/Radarr can import titles without downloading them
 - Hardware transcoding: Jellyfin uses Intel Quick Sync through a GVT-g virtual GPU on zeus, exposed to pods by the Intel GPU device plugin
 - Storage:

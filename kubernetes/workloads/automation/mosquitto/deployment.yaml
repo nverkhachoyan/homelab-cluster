@@ -40,18 +40,18 @@ spec:
               touch /mosquitto/config/passwd
               chmod 0700 /mosquitto/config/passwd
               mosquitto_passwd -b /mosquitto/config/passwd frigate "$MQTT_FRIGATE_PASSWORD"
-              mosquitto_passwd -b /mosquitto/config/passwd nodered "$MQTT_NODERED_PASSWORD"
+              mosquitto_passwd -b /mosquitto/config/passwd hub "$MQTT_HUB_PASSWORD"
           env:
             - name: MQTT_FRIGATE_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: automation-secrets
                   key: mqtt_frigate_password
-            - name: MQTT_NODERED_PASSWORD
+            - name: MQTT_HUB_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: automation-secrets
-                  key: mqtt_nodered_password
+                  key: mqtt_hub_password
           securityContext:
             runAsNonRoot: true
             runAsUser: 1883

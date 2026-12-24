@@ -6,4 +6,3 @@ resources:
   - storage
   - apps
   - automation
-  - notify-gateway
