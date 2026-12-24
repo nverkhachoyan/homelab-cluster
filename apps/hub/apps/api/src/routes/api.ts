@@ -1,9 +1,15 @@
 import { Hono } from "hono";
-import type { HubStatus, SmarthomeActionRequest } from "@hub/shared";
+import type {
+  CreateTaskRequest,
+  HubStatus,
+  SmarthomeActionRequest,
+  UpdateTaskRequest,
+} from "@hub/shared";
 import type { AlexaService } from "../alexa.js";
 import type { Config } from "../config.js";
 import type { MediaService } from "../media.js";
 import type { MqttBridge } from "../mqtt.js";
+import type { NotionTasksService } from "../notion.js";
 import { isInQuietHours } from "../quiet-hours.js";
 
 export function createApiRoutes(
@@ -11,6 +17,7 @@ export function createApiRoutes(
   alexa: AlexaService,
   mqttBridge: MqttBridge,
   media: MediaService,
+  notionTasks: NotionTasksService,
   startedAtMs: number,
 ): Hono<{ Variables: { userEmail?: string } }> {
   const app = new Hono<{ Variables: { userEmail?: string } }>();
@@ -73,6 +80,51 @@ export function createApiRoutes(
     try {
       await media.triggerJellyfinScan();
       return c.json({ status: "started" });
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : String(err);
+      return c.json({ error: detail }, 502);
+    }
+  });
+
+  app.get("/tasks", async (c) => {
+    const includeDone = c.req.query("includeDone") === "true";
+    const data = await notionTasks.listTasks(includeDone);
+    return c.json(data);
+  });
+
+  app.post("/tasks", async (c) => {
+    const body = (await c.req.json().catch(() => null)) as Partial<CreateTaskRequest> | null;
+    const title = String(body?.title ?? "").trim();
+    if (!title) {
+      return c.json({ error: "title is required" }, 400);
+    }
+    try {
+      const task = await notionTasks.createTask({
+        title,
+        priority: body?.priority,
+        dueDate: body?.dueDate,
+        plannedDay: body?.plannedDay,
+        description: body?.description,
+      });
+      return c.json({ task }, 201);
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : String(err);
+      return c.json({ error: detail }, 502);
+    }
+  });
+
+  app.patch("/tasks/:id", async (c) => {
+    const id = c.req.param("id");
+    const body = (await c.req.json().catch(() => null)) as Partial<UpdateTaskRequest> | null;
+    if (!body || (body.status === undefined && body.priority === undefined)) {
+      return c.json({ error: "status or priority is required" }, 400);
+    }
+    try {
+      const task = await notionTasks.updateTask(id, {
+        status: body.status,
+        priority: body.priority,
+      });
+      return c.json({ task });
     } catch (err) {
       const detail = err instanceof Error ? err.message : String(err);
       return c.json({ error: detail }, 502);

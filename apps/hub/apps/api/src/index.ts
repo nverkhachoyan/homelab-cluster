@@ -8,6 +8,7 @@ import { createAuthenticator } from "./auth.js";
 import { loadConfig } from "./config.js";
 import { MediaService } from "./media.js";
 import { MqttBridge } from "./mqtt.js";
+import { NotionTasksService } from "./notion.js";
 import { createApiRoutes } from "./routes/api.js";
 import { createNotifyRoutes } from "./routes/notify.js";
 
@@ -17,6 +18,7 @@ const startedAtMs = Date.now();
 const alexa = new AlexaService(config);
 const mqttBridge = new MqttBridge(config, alexa);
 const media = new MediaService(config);
+const notionTasks = new NotionTasksService(config);
 const authenticate = createAuthenticator(config);
 
 alexa.start();
@@ -42,8 +44,8 @@ app.use("*", async (c, next) => {
   return next();
 });
 
-app.route("/", createNotifyRoutes(config, alexa));
-app.route("/api", createApiRoutes(config, alexa, mqttBridge, media, startedAtMs));
+app.route("/", createNotifyRoutes(config, alexa, notionTasks));
+app.route("/api", createApiRoutes(config, alexa, mqttBridge, media, notionTasks, startedAtMs));
 
 // Serve the compiled React web app when present (built into ./public in Docker).
 const publicRoot = path.resolve(config.publicDir);

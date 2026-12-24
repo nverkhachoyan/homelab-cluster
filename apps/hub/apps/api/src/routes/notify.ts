@@ -1,7 +1,13 @@
 import { Hono } from "hono";
-import type { NotifyMode, NotifyRequest, NotifyResponse } from "@hub/shared";
+import type {
+  NotifyMode,
+  NotifyRequest,
+  NotifyResponse,
+  TaskPriority,
+} from "@hub/shared";
 import type { AlexaService } from "../alexa.js";
 import type { Config } from "../config.js";
+import type { NotionTasksService } from "../notion.js";
 import { isInQuietHours } from "../quiet-hours.js";
 
 const MCP_PROTOCOL_VERSION = "2025-06-18";
@@ -13,7 +19,11 @@ interface JsonRpcRequest {
   params?: Record<string, unknown>;
 }
 
-export function createNotifyRoutes(config: Config, alexa: AlexaService): Hono {
+export function createNotifyRoutes(
+  config: Config,
+  alexa: AlexaService,
+  notionTasks: NotionTasksService,
+): Hono {
   const app = new Hono();
 
   const messageSchema = {
@@ -42,6 +52,46 @@ export function createNotifyRoutes(config: Config, alexa: AlexaService): Hono {
         "Like speak, but plays Alexa's announcement chime first. Use for things the user should notice right away.",
       inputSchema: messageSchema,
     },
+    ...(notionTasks.isConfigured()
+      ? [
+          {
+            name: "list_tasks",
+            description: "List open tasks from the user's Notion Tasks database.",
+            inputSchema: {
+              type: "object",
+              properties: {
+                includeDone: { type: "boolean", default: false },
+              },
+            },
+          },
+          {
+            name: "add_task",
+            description:
+              "Add a new task to the user's Notion Tasks database. Use priority 'High' for urgent items.",
+            inputSchema: {
+              type: "object",
+              properties: {
+                title: { type: "string", description: "Short task title." },
+                priority: { type: "string", enum: ["High", "Medium", "Low"] },
+                dueDate: { type: "string", description: "Optional due date (YYYY-MM-DD)." },
+                description: { type: "string", description: "Optional extra details." },
+              },
+              required: ["title"],
+            },
+          },
+          {
+            name: "complete_task",
+            description: "Mark a Notion task as Done by its page ID.",
+            inputSchema: {
+              type: "object",
+              properties: {
+                id: { type: "string", description: "Notion page ID from list_tasks." },
+              },
+              required: ["id"],
+            },
+          },
+        ]
+      : []),
   ];
 
   async function sendNotify(
@@ -162,6 +212,84 @@ export function createNotifyRoutes(config: Config, alexa: AlexaService): Hono {
     if (method === "tools/call") {
       const name = params?.name;
       const args = (params?.arguments ?? {}) as Record<string, unknown>;
+
+      if (name === "list_tasks") {
+        const res = await notionTasks.listTasks(Boolean(args.includeDone));
+        if (!res.online) {
+          return {
+            jsonrpc: "2.0",
+            id,
+            result: { content: [{ type: "text", text: res.error || "Notion unavailable" }], isError: true },
+          };
+        }
+        return {
+          jsonrpc: "2.0",
+          id,
+          result: { content: [{ type: "text", text: JSON.stringify(res.tasks) }] },
+        };
+      }
+
+      if (name === "add_task") {
+        const title = String(args.title ?? "").trim();
+        if (!title) {
+          return {
+            jsonrpc: "2.0",
+            id,
+            result: { content: [{ type: "text", text: "title is required" }], isError: true },
+          };
+        }
+        const prio =
+          args.priority === "High" || args.priority === "Medium" || args.priority === "Low"
+            ? (args.priority as TaskPriority)
+            : undefined;
+        try {
+          const task = await notionTasks.createTask({
+            title,
+            priority: prio,
+            dueDate: typeof args.dueDate === "string" ? args.dueDate : undefined,
+            description: typeof args.description === "string" ? args.description : undefined,
+          });
+          return {
+            jsonrpc: "2.0",
+            id,
+            result: { content: [{ type: "text", text: JSON.stringify(task) }] },
+          };
+        } catch (err) {
+          const detail = err instanceof Error ? err.message : String(err);
+          return {
+            jsonrpc: "2.0",
+            id,
+            result: { content: [{ type: "text", text: detail }], isError: true },
+          };
+        }
+      }
+
+      if (name === "complete_task") {
+        const taskId = String(args.id ?? "").trim();
+        if (!taskId) {
+          return {
+            jsonrpc: "2.0",
+            id,
+            result: { content: [{ type: "text", text: "id is required" }], isError: true },
+          };
+        }
+        try {
+          const task = await notionTasks.updateTask(taskId, { status: "Done" });
+          return {
+            jsonrpc: "2.0",
+            id,
+            result: { content: [{ type: "text", text: JSON.stringify(task) }] },
+          };
+        } catch (err) {
+          const detail = err instanceof Error ? err.message : String(err);
+          return {
+            jsonrpc: "2.0",
+            id,
+            result: { content: [{ type: "text", text: detail }], isError: true },
+          };
+        }
+      }
+
       if (name !== "speak" && name !== "announce") {
         return {
           jsonrpc: "2.0",

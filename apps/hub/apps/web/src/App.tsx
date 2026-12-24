@@ -1,7 +1,11 @@
 import {
   Activity,
+  AlertTriangle,
   Bell,
+  Calendar,
   Camera,
+  Check,
+  CheckSquare,
   Cloud,
   ExternalLink,
   Film,
@@ -10,6 +14,7 @@ import {
   Moon,
   Play,
   Plug,
+  Plus,
   Power,
   Radio,
   RefreshCw,
@@ -25,8 +30,11 @@ import type {
   HubStatus,
   MediaStatus,
   NotificationLogEntry,
+  NotionTask,
   NotifyMode,
   SmarthomeEntity,
+  TaskPriority,
+  TasksResponse,
 } from "@hub/shared";
 import { api } from "./api";
 
@@ -62,6 +70,12 @@ export function App() {
   const [notifications, setNotifications] = useState<NotificationLogEntry[]>([]);
   const [devices, setDevices] = useState<AlexaDevice[]>([]);
   const [smarthome, setSmarthome] = useState<SmarthomeEntity[]>([]);
+  const [tasksData, setTasksData] = useState<TasksResponse | null>(null);
+  const [includeDone, setIncludeDone] = useState(false);
+  const [newTaskTitle, setNewTaskTitle] = useState("");
+  const [newTaskPriority, setNewTaskPriority] = useState<TaskPriority | "">("Medium");
+  const [addingTask, setAddingTask] = useState(false);
+  const [busyTaskId, setBusyTaskId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [toast, setToast] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
@@ -85,12 +99,13 @@ export function App() {
   const loadAll = useCallback(async (isManual = false) => {
     if (isManual) setRefreshing(true);
     try {
-      const [st, med, ev, notif, alexa] = await Promise.all([
+      const [st, med, ev, notif, alexa, tasks] = await Promise.all([
         api.getStatus(),
         api.getMedia(),
         api.getEvents(),
         api.getNotifications(),
         api.getAlexaDevices(),
+        api.getTasks(includeDone),
       ]);
       setStatus(st);
       setMedia(med);
@@ -98,6 +113,7 @@ export function App() {
       setNotifications(notif.notifications);
       setDevices(alexa.devices);
       setSmarthome(alexa.smarthome);
+      setTasksData(tasks);
       setSelectedDevice((prev) => prev || st.alexa.defaultDevice);
     } catch (err) {
       showToast("err", err instanceof Error ? err.message : "Failed to load status");
@@ -105,7 +121,7 @@ export function App() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [showToast]);
+  }, [showToast, includeDone]);
 
   useEffect(() => {
     void loadAll();
@@ -160,6 +176,42 @@ export function App() {
       setBusyEntity(null);
     }
   }
+
+  async function handleAddTask(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = newTaskTitle.trim();
+    if (!trimmed) return;
+    setAddingTask(true);
+    try {
+      await api.createTask({
+        title: trimmed,
+        priority: newTaskPriority || undefined,
+      });
+      setNewTaskTitle("");
+      showToast("ok", `Added "${trimmed}" to Notion`);
+      setTasksData(await api.getTasks(includeDone));
+    } catch (err) {
+      showToast("err", err instanceof Error ? err.message : "Failed adding task");
+    } finally {
+      setAddingTask(false);
+    }
+  }
+
+  async function handleToggleTask(task: NotionTask) {
+    setBusyTaskId(task.id);
+    const nextStatus = task.status === "Done" ? "Not started" : "Done";
+    try {
+      await api.updateTask(task.id, { status: nextStatus });
+      showToast("ok", nextStatus === "Done" ? `Completed "${task.title}"` : `Reopened "${task.title}"`);
+      setTasksData(await api.getTasks(includeDone));
+    } catch (err) {
+      showToast("err", err instanceof Error ? err.message : "Failed updating task");
+    } finally {
+      setBusyTaskId(null);
+    }
+  }
+
+  const todayYmd = new Date().toLocaleDateString("en-CA");
 
   const controllable = smarthome.filter((e) => e.controllable);
   const otherSmarthome = smarthome.filter(
@@ -225,6 +277,164 @@ export function App() {
         <div className="loading-card">Loading cluster state…</div>
       ) : (
         <main className="grid">
+          {/* Notion Tasks */}
+          <section className="card span-full">
+            <div className="card-header">
+              <div className="card-title">
+                <CheckSquare size={17} />
+                <h2>Tasks</h2>
+                {tasksData?.online && (
+                  <span className="badge muted">
+                    {tasksData.tasks.filter((t) => t.status !== "Done").length} open
+                  </span>
+                )}
+              </div>
+              <div className="header-actions">
+                <label className="checkbox-row">
+                  <input
+                    type="checkbox"
+                    checked={includeDone}
+                    onChange={(e) => setIncludeDone(e.target.checked)}
+                  />
+                  Show done
+                </label>
+                {tasksData?.databaseUrl && (
+                  <a
+                    href={tasksData.databaseUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn-secondary link-btn"
+                  >
+                    Notion <ExternalLink size={12} />
+                  </a>
+                )}
+              </div>
+            </div>
+
+            {tasksData?.online ? (
+              <>
+                <form className="task-add-row" onSubmit={handleAddTask}>
+                  <input
+                    type="text"
+                    placeholder="Add a task to Notion…"
+                    value={newTaskTitle}
+                    onChange={(e) => setNewTaskTitle(e.target.value)}
+                    disabled={addingTask}
+                  />
+                  <select
+                    className="priority-select"
+                    value={newTaskPriority}
+                    onChange={(e) => setNewTaskPriority(e.target.value as TaskPriority | "")}
+                    disabled={addingTask}
+                  >
+                    <option value="High">High</option>
+                    <option value="Medium">Medium</option>
+                    <option value="Low">Low</option>
+                    <option value="">No priority</option>
+                  </select>
+                  <button
+                    type="submit"
+                    className="btn-primary"
+                    disabled={addingTask || !newTaskTitle.trim()}
+                  >
+                    <Plus size={14} /> Add
+                  </button>
+                </form>
+
+                {tasksData.tasks.length > 0 ? (
+                  <div className="task-list">
+                    {tasksData.tasks.map((task) => {
+                      const dateStr = task.dueDate ?? task.plannedDay;
+                      const isOverdue = Boolean(
+                        task.dueDate && task.status !== "Done" && task.dueDate < todayYmd,
+                      );
+                      const isToday = Boolean(dateStr && dateStr === todayYmd);
+                      return (
+                        <div
+                          key={task.id}
+                          className={`task-row ${task.status === "Done" ? "done" : ""}`}
+                        >
+                          <button
+                            type="button"
+                            className={`check-btn ${task.status === "Done" ? "checked" : ""}`}
+                            disabled={busyTaskId === task.id}
+                            onClick={() => void handleToggleTask(task)}
+                            title={task.status === "Done" ? "Reopen task" : "Mark done"}
+                          >
+                            {task.status === "Done" && <Check size={12} />}
+                          </button>
+
+                          <div className="task-body">
+                            <div className="task-title">{task.title}</div>
+                            {(task.blocked || task.description) && (
+                              <div className="task-meta">
+                                {task.blocked && (
+                                  <span className="inline-warn">
+                                    <AlertTriangle size={12} /> Blocked
+                                    {task.blockerReason ? `: ${task.blockerReason}` : ""}
+                                  </span>
+                                )}
+                                {!task.blocked && task.description && (
+                                  <span>{task.description}</span>
+                                )}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="task-badges">
+                            {task.status === "In progress" && (
+                              <span className="badge accent">In progress</span>
+                            )}
+                            {task.priority && (
+                              <span
+                                className={`badge ${
+                                  task.priority === "High"
+                                    ? "err"
+                                    : task.priority === "Medium"
+                                      ? "warn"
+                                      : "ok"
+                                }`}
+                              >
+                                {task.priority}
+                              </span>
+                            )}
+                            {dateStr && (
+                              <span
+                                className={`badge date-badge ${
+                                  isOverdue ? "err" : isToday ? "accent" : "muted"
+                                }`}
+                                title={task.dueDate ? "Due date" : "Planned day"}
+                              >
+                                <Calendar size={11} /> {dateStr}
+                              </span>
+                            )}
+                            <a
+                              href={task.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="icon-link"
+                              title="Open in Notion"
+                            >
+                              <ExternalLink size={13} />
+                            </a>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="empty">All caught up — no open tasks in Notion.</p>
+                )}
+              </>
+            ) : (
+              <p className="empty">
+                {tasksData?.error
+                  ? `Notion error: ${tasksData.error}`
+                  : "Notion Tasks integration not configured."}
+              </p>
+            )}
+          </section>
+
           {/* Media & Real-Debrid */}
           <section className="card">
             <div className="card-header">

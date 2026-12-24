@@ -70,6 +70,13 @@ spec:
                 secretKeyRef:
                   name: automation-secrets
                   key: realdebrid_api_token
+            - name: NOTION_TASKS_DATABASE_ID
+              value: 2760f4bc-1b52-806b-9055-e46a94a8b5cc
+            - name: NOTION_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: automation-secrets
+                  key: notion_api_token
             - name: NOTIFY_API_TOKEN
               valueFrom:
                 secretKeyRef:

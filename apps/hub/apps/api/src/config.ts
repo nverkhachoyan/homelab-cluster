@@ -21,6 +21,8 @@ export interface Config {
   jellyfinUrl: string;
   jellyfinApiKey: string;
   realDebridApiToken: string;
+  notionApiToken: string;
+  notionTasksDatabaseId: string;
 }
 
 function requiredEnv(name: string): string {
@@ -55,5 +57,7 @@ export function loadConfig(): Config {
     jellyfinUrl: (process.env.JELLYFIN_URL ?? "").trim().replace(/\/+$/, ""),
     jellyfinApiKey: (process.env.JELLYFIN_API_KEY ?? "").trim(),
     realDebridApiToken: (process.env.REALDEBRID_API_TOKEN ?? "").trim(),
+    notionApiToken: (process.env.NOTION_API_TOKEN ?? "").trim(),
+    notionTasksDatabaseId: (process.env.NOTION_TASKS_DATABASE_ID ?? "").trim(),
   };
 }

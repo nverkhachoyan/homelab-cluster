@@ -1,12 +1,16 @@
 import type {
   AlexaDevice,
+  CreateTaskRequest,
   FrigateEventSummary,
   HubStatus,
   MediaStatus,
   NotificationLogEntry,
+  NotionTask,
   NotifyMode,
   NotifyResponse,
   SmarthomeEntity,
+  TasksResponse,
+  UpdateTaskRequest,
 } from "@hub/shared";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -42,5 +46,17 @@ export const api = {
     request<NotifyResponse>(`/${mode}`, {
       method: "POST",
       body: JSON.stringify({ message, urgent, device }),
+    }),
+  getTasks: (includeDone = false) =>
+    request<TasksResponse>(`/api/tasks${includeDone ? "?includeDone=true" : ""}`),
+  createTask: (body: CreateTaskRequest) =>
+    request<{ task: NotionTask }>("/api/tasks", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  updateTask: (id: string, body: UpdateTaskRequest) =>
+    request<{ task: NotionTask }>(`/api/tasks/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
     }),
 };
