@@ -1,6 +1,5 @@
 import {
   Activity,
-  AlertTriangle,
   Bell,
   Calendar,
   Camera,
@@ -71,7 +70,6 @@ export function App() {
   const [devices, setDevices] = useState<AlexaDevice[]>([]);
   const [smarthome, setSmarthome] = useState<SmarthomeEntity[]>([]);
   const [tasksData, setTasksData] = useState<TasksResponse | null>(null);
-  const [includeDone, setIncludeDone] = useState(false);
   const [newTaskTitle, setNewTaskTitle] = useState("");
   const [newTaskPriority, setNewTaskPriority] = useState<TaskPriority | "">("Medium");
   const [addingTask, setAddingTask] = useState(false);
@@ -105,7 +103,7 @@ export function App() {
         api.getEvents(),
         api.getNotifications(),
         api.getAlexaDevices(),
-        api.getTasks(includeDone),
+        api.getTasks(),
       ]);
       setStatus(st);
       setMedia(med);
@@ -121,7 +119,7 @@ export function App() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [showToast, includeDone]);
+  }, [showToast]);
 
   useEffect(() => {
     void loadAll();
@@ -177,6 +175,8 @@ export function App() {
     }
   }
 
+  const todayYmd = new Date().toLocaleDateString("en-CA");
+
   async function handleAddTask(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = newTaskTitle.trim();
@@ -186,10 +186,11 @@ export function App() {
       await api.createTask({
         title: trimmed,
         priority: newTaskPriority || undefined,
+        plannedDay: todayYmd,
       });
       setNewTaskTitle("");
-      showToast("ok", `Added "${trimmed}" to Notion`);
-      setTasksData(await api.getTasks(includeDone));
+      showToast("ok", `Added "${trimmed}" to Daily Focus`);
+      setTasksData(await api.getTasks());
     } catch (err) {
       showToast("err", err instanceof Error ? err.message : "Failed adding task");
     } finally {
@@ -202,16 +203,14 @@ export function App() {
     const nextStatus = task.status === "Done" ? "Not started" : "Done";
     try {
       await api.updateTask(task.id, { status: nextStatus });
-      showToast("ok", nextStatus === "Done" ? `Completed "${task.title}"` : `Reopened "${task.title}"`);
-      setTasksData(await api.getTasks(includeDone));
+      showToast("ok", `Completed "${task.title}"`);
+      setTasksData(await api.getTasks());
     } catch (err) {
       showToast("err", err instanceof Error ? err.message : "Failed updating task");
     } finally {
       setBusyTaskId(null);
     }
   }
-
-  const todayYmd = new Date().toLocaleDateString("en-CA");
 
   const controllable = smarthome.filter((e) => e.controllable);
   const otherSmarthome = smarthome.filter(
@@ -277,38 +276,26 @@ export function App() {
         <div className="loading-card">Loading cluster state…</div>
       ) : (
         <main className="grid">
-          {/* Notion Tasks */}
+          {/* Notion Daily Focus */}
           <section className="card span-full">
             <div className="card-header">
               <div className="card-title">
                 <CheckSquare size={17} />
-                <h2>Tasks</h2>
+                <h2>Daily Focus</h2>
                 {tasksData?.online && (
-                  <span className="badge muted">
-                    {tasksData.tasks.filter((t) => t.status !== "Done").length} open
-                  </span>
+                  <span className="badge muted">{tasksData.tasks.length} today</span>
                 )}
               </div>
-              <div className="header-actions">
-                <label className="checkbox-row">
-                  <input
-                    type="checkbox"
-                    checked={includeDone}
-                    onChange={(e) => setIncludeDone(e.target.checked)}
-                  />
-                  Show done
-                </label>
-                {tasksData?.databaseUrl && (
-                  <a
-                    href={tasksData.databaseUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="btn-secondary link-btn"
-                  >
-                    Notion <ExternalLink size={12} />
-                  </a>
-                )}
-              </div>
+              {tasksData?.databaseUrl && (
+                <a
+                  href={tasksData.databaseUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn-secondary link-btn"
+                >
+                  Notion <ExternalLink size={12} />
+                </a>
+              )}
             </div>
 
             {tasksData?.online ? (
@@ -316,7 +303,7 @@ export function App() {
                 <form className="task-add-row" onSubmit={handleAddTask}>
                   <input
                     type="text"
-                    placeholder="Add a task to Notion…"
+                    placeholder="Add to today's Daily Focus…"
                     value={newTaskTitle}
                     onChange={(e) => setNewTaskTitle(e.target.value)}
                     disabled={addingTask}
@@ -344,86 +331,80 @@ export function App() {
                 {tasksData.tasks.length > 0 ? (
                   <div className="task-list">
                     {tasksData.tasks.map((task) => {
-                      const dateStr = task.dueDate ?? task.plannedDay;
-                      const isOverdue = Boolean(
-                        task.dueDate && task.status !== "Done" && task.dueDate < todayYmd,
-                      );
-                      const isToday = Boolean(dateStr && dateStr === todayYmd);
+                      const isOverdue = Boolean(task.dueDate && task.dueDate < todayYmd);
+                      const isDueToday = Boolean(task.dueDate && task.dueDate === todayYmd);
                       return (
-                        <div
-                          key={task.id}
-                          className={`task-row ${task.status === "Done" ? "done" : ""}`}
-                        >
+                        <div key={task.id} className="task-row">
                           <button
                             type="button"
-                            className={`check-btn ${task.status === "Done" ? "checked" : ""}`}
+                            className="check-btn"
                             disabled={busyTaskId === task.id}
                             onClick={() => void handleToggleTask(task)}
-                            title={task.status === "Done" ? "Reopen task" : "Mark done"}
+                            title="Mark done"
                           >
-                            {task.status === "Done" && <Check size={12} />}
+                            {busyTaskId === task.id && <Check size={12} />}
                           </button>
 
                           <div className="task-body">
-                            <div className="task-title">{task.title}</div>
-                            {(task.blocked || task.description) && (
-                              <div className="task-meta">
-                                {task.blocked && (
-                                  <span className="inline-warn">
-                                    <AlertTriangle size={12} /> Blocked
-                                    {task.blockerReason ? `: ${task.blockerReason}` : ""}
-                                  </span>
-                                )}
-                                {!task.blocked && task.description && (
-                                  <span>{task.description}</span>
-                                )}
-                              </div>
-                            )}
-                          </div>
+                            <div className="task-top">
+                              <div className="task-title">{task.title}</div>
+                              <a
+                                href={task.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="icon-link"
+                                title="Open in Notion"
+                              >
+                                <ExternalLink size={13} />
+                              </a>
+                            </div>
 
-                          <div className="task-badges">
-                            {task.status === "In progress" && (
-                              <span className="badge accent">In progress</span>
+                            {task.description && (
+                              <div className="task-desc">{task.description}</div>
                             )}
-                            {task.priority && (
-                              <span
-                                className={`badge ${
-                                  task.priority === "High"
-                                    ? "err"
-                                    : task.priority === "Medium"
-                                      ? "warn"
-                                      : "ok"
-                                }`}
-                              >
-                                {task.priority}
-                              </span>
-                            )}
-                            {dateStr && (
-                              <span
-                                className={`badge date-badge ${
-                                  isOverdue ? "err" : isToday ? "accent" : "muted"
-                                }`}
-                                title={task.dueDate ? "Due date" : "Planned day"}
-                              >
-                                <Calendar size={11} /> {dateStr}
-                              </span>
-                            )}
-                            <a
-                              href={task.url}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="icon-link"
-                              title="Open in Notion"
-                            >
-                              <ExternalLink size={13} />
-                            </a>
+
+                            <div className="task-props">
+                              {task.priority && (
+                                <span
+                                  className={`badge ${
+                                    task.priority === "High"
+                                      ? "err"
+                                      : task.priority === "Medium"
+                                        ? "warn"
+                                        : "ok"
+                                  }`}
+                                >
+                                  {task.priority}
+                                </span>
+                              )}
+                              {task.status === "In progress" && (
+                                <span className="badge accent">In progress</span>
+                              )}
+                              {task.dueDate && (
+                                <span
+                                  className={`badge date-badge ${
+                                    isOverdue ? "err" : isDueToday ? "accent" : "muted"
+                                  }`}
+                                >
+                                  <Calendar size={11} /> Due {task.dueDate}
+                                </span>
+                              )}
+                              {task.plannedDay && task.plannedDay !== task.dueDate && (
+                                <span className="badge date-badge muted">
+                                  <Calendar size={11} /> Planned {task.plannedDay}
+                                </span>
+                              )}
+                              {task.effort && (
+                                <span className="badge muted">{task.effort}</span>
+                              )}
+                            </div>
                           </div>
                         </div>
                       );
                     })}
                   </div>
                 ) : (
-                  <p className="empty">All caught up — no open tasks in Notion.</p>
+                  <p className="empty">Nothing in Daily Focus right now.</p>
                 )}
               </>
             ) : (

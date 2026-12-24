@@ -107,12 +107,14 @@ export interface HubStatus {
 
 export type TaskPriority = "High" | "Medium" | "Low";
 export type TaskStatus = "Not started" | "In progress" | "Done";
+export type TaskEffort = "Small" | "Medium" | "Large";
 
 export interface NotionTask {
   id: string;
   title: string;
   status: TaskStatus;
   priority: TaskPriority | null;
+  effort: TaskEffort | null;
   dueDate: string | null;
   plannedDay: string | null;
   blocked: boolean;

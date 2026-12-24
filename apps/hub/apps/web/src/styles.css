@@ -645,25 +645,18 @@ h2 {
 
 .task-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 11px;
-  padding: 10px 12px;
+  padding: 12px;
   border-radius: 10px;
   background: var(--surface-2);
   border: 1px solid var(--border);
 }
 
-.task-row.done {
-  opacity: 0.55;
-}
-
-.task-row.done .task-title {
-  text-decoration: line-through;
-}
-
 .check-btn {
   width: 20px;
   height: 20px;
+  margin-top: 2px;
   border-radius: 6px;
   border: 1.5px solid rgba(148, 163, 184, 0.45);
   background: transparent;
@@ -679,41 +672,40 @@ h2 {
   border-color: var(--ok);
 }
 
-.check-btn.checked {
-  background: var(--ok);
-  border-color: var(--ok);
-}
-
 .task-body {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.task-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .task-title {
-  font-size: 0.88rem;
+  font-size: 0.92rem;
   font-weight: 550;
+  line-height: 1.35;
   word-break: break-word;
 }
 
-.task-meta {
-  font-size: 0.75rem;
+.task-desc {
+  font-size: 0.8rem;
+  line-height: 1.45;
   color: var(--muted);
-  margin-top: 2px;
+  word-break: break-word;
 }
 
-.inline-warn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--warn);
-}
-
-.task-badges {
+.task-props {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
-  flex-shrink: 0;
 }
 
 .badge.accent {

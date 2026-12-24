@@ -87,8 +87,9 @@ export function createApiRoutes(
   });
 
   app.get("/tasks", async (c) => {
+    const view = c.req.query("view") === "all" ? "all" : "daily";
     const includeDone = c.req.query("includeDone") === "true";
-    const data = await notionTasks.listTasks(includeDone);
+    const data = await notionTasks.listTasks({ view, includeDone });
     return c.json(data);
   });
 

@@ -47,8 +47,7 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ message, urgent, device }),
     }),
-  getTasks: (includeDone = false) =>
-    request<TasksResponse>(`/api/tasks${includeDone ? "?includeDone=true" : ""}`),
+  getTasks: () => request<TasksResponse>("/api/tasks?view=daily"),
   createTask: (body: CreateTaskRequest) =>
     request<{ task: NotionTask }>("/api/tasks", {
       method: "POST",

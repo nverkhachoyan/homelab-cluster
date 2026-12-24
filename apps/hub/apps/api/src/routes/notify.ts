@@ -214,7 +214,10 @@ export function createNotifyRoutes(
       const args = (params?.arguments ?? {}) as Record<string, unknown>;
 
       if (name === "list_tasks") {
-        const res = await notionTasks.listTasks(Boolean(args.includeDone));
+        const res = await notionTasks.listTasks({
+          view: "all",
+          includeDone: Boolean(args.includeDone),
+        });
         if (!res.online) {
           return {
             jsonrpc: "2.0",

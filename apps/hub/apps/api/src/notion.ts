@@ -1,6 +1,7 @@
 import type {
   CreateTaskRequest,
   NotionTask,
+  TaskEffort,
   TaskPriority,
   TaskStatus,
   TasksResponse,
@@ -59,6 +60,9 @@ function parseTask(page: NotionPage): NotionTask {
     rawPriority === "High" || rawPriority === "Medium" || rawPriority === "Low"
       ? rawPriority
       : null;
+  const rawEffort = p["Effort level"]?.select?.name;
+  const effort: TaskEffort | null =
+    rawEffort === "Small" || rawEffort === "Medium" || rawEffort === "Large" ? rawEffort : null;
 
   const blockerReason = plainText(p["Blocker Reason"]?.rich_text) || null;
   const description = plainText(p["Description"]?.rich_text) || null;
@@ -68,6 +72,7 @@ function parseTask(page: NotionPage): NotionTask {
     title: plainText(p["Task name"]?.title) || "(Untitled task)",
     status,
     priority,
+    effort,
     dueDate: p["Due date"]?.date?.start ?? null,
     plannedDay: p["Planned day"]?.date?.start ?? null,
     blocked: Boolean(p["Blocked"]?.checkbox),
@@ -84,20 +89,18 @@ function sortTasks(tasks: NotionTask[]): NotionTask[] {
     const bDone = b.status === "Done" ? 1 : 0;
     if (aDone !== bDone) return aDone - bDone;
 
-    // Higher priority first
+    // Daily Focus sort: Priority -> Planned day -> Due date
     const aPrio = a.priority ? (PRIORITY_RANK[a.priority] ?? 3) : 3;
     const bPrio = b.priority ? (PRIORITY_RANK[b.priority] ?? 3) : 3;
     if (aPrio !== bPrio) return aPrio - bPrio;
 
-    // Earlier due/planned date first
-    const aDate = a.dueDate ?? a.plannedDay ?? "9999-12-31";
-    const bDate = b.dueDate ?? b.plannedDay ?? "9999-12-31";
-    if (aDate !== bDate) return aDate.localeCompare(bDate);
+    const aPlanned = a.plannedDay ?? "9999-12-31";
+    const bPlanned = b.plannedDay ?? "9999-12-31";
+    if (aPlanned !== bPlanned) return aPlanned.localeCompare(bPlanned);
 
-    // In progress before Not started
-    const aProg = a.status === "In progress" ? 0 : 1;
-    const bProg = b.status === "In progress" ? 0 : 1;
-    if (aProg !== bProg) return aProg - bProg;
+    const aDue = a.dueDate ?? "9999-12-31";
+    const bDue = b.dueDate ?? "9999-12-31";
+    if (aDue !== bDue) return aDue.localeCompare(bDue);
 
     return a.title.localeCompare(b.title);
   });
@@ -121,19 +124,37 @@ export class NotionTasksService {
     this.cache.clear();
   }
 
-  async listTasks(includeDone = false): Promise<TasksResponse> {
+  async listTasks(options: { view?: "daily" | "all"; includeDone?: boolean } = {}): Promise<TasksResponse> {
     if (!this.isConfigured()) {
       return { configured: false, online: false, tasks: [] };
     }
 
-    const cacheKey = includeDone ? "all" : "open";
+    const view = options.view ?? "daily";
+    const includeDone = Boolean(options.includeDone);
+    const today = todayLocalYmd();
+    const cacheKey = `${view}:${includeDone ? "all" : "open"}:${today}`;
     const hit = this.cache.get(cacheKey);
     if (hit && Date.now() - hit.fetchedAt < CACHE_TTL_MS) {
       return hit.data;
     }
 
     const body: Record<string, unknown> = { page_size: 50 };
-    if (!includeDone) {
+    if (view === "daily") {
+      // Exact mirror of Notion's "Daily Focus" view:
+      // Status != Done AND Blocked != true AND (Planned day = today OR Due date <= today)
+      body.filter = {
+        and: [
+          { property: "Status", status: { does_not_equal: "Done" } },
+          { property: "Blocked", checkbox: { equals: false } },
+          {
+            or: [
+              { property: "Planned day", date: { equals: today } },
+              { property: "Due date", date: { on_or_before: today } },
+            ],
+          },
+        ],
+      };
+    } else if (!includeDone) {
       body.filter = {
         property: "Status",
         status: { does_not_equal: "Done" },
