@@ -1,0 +1,48 @@
+# Homelab Architecture
+
+Compact reference for the cluster layout, workloads, storage, and networking.
+
+## Infrastructure (Proxmox)
+
+Five-node Proxmox cluster (`zeus`, `apollo`, `athena`, `hera`, `poseidon`) managed via OpenTofu (`proxmox/`) and Ansible (`proxmox/ansible/`):
+
+- **`zeus`**: `k3s-server-01` (4 vCPU, 16 GB RAM, Intel GVT-g vGPU `i915-GVTg_V5_4` for Quick Sync), `pfsense` (gateway for `10.0.0.0/24` SDN), and NUT UPS server.
+- **`poseidon`**: `frigate` NVR VM (whole-iGPU passthrough for OpenVINO detection, doorbell webhook + face recognition, accessible over Tailscale).
+- **`hera`**: `akademos` general VM.
+- **`apollo`**: `home-assistant` VM (retired and powered off as a temporary fallback).
+
+## Kubernetes (`k3s-server-01`)
+
+### Platform (`kubernetes/platform/`)
+- **Cloudflared**: Wildcard tunnel `*.nverk.me` → `traefik.traefik.svc.cluster.local:80`.
+- **Traefik**: Ingress controller (rendered with Helm via `kubernetes/scripts/render-traefik.sh` because Kustomize's Helm plugin fails with Helm v4).
+- **MetalLB**: L2 pool `10.0.0.140–10.0.0.200` for Traefik LAN access.
+- **Intel GPU Plugin**: Exposes `gpu.intel.com/i915` to Jellyfin for Quick Sync transcoding.
+
+### Media (`namespace: media`)
+Real-Debrid-only streaming pipeline—no local torrenting or NFS:
+- **Request → Fetch → Stream**: `Jellyseerr` → `Radarr` / `Sonarr` + `Prowlarr` → `Decypharr` (Real-Debrid FUSE mount at `/mnt/debrid/rd` + symlink tree) → `Jellyfin`.
+- All pods run on `k3s-server-01`; consumers mount `/mnt/debrid` read-only with `HostToContainer` propagation so remounts survive Decypharr restarts.
+
+### Automation (`namespace: automation`)
+- **Mosquitto**: Authenticated MQTT broker (`mosquitto:1883` in-cluster, `NodePort 31883` over Tailscale at `100.115.227.90:31883` for Frigate).
+- **`homelab-hub`** (`apps/hub`): Node 24 + TypeScript + Hono API (`ghcr.io/nverkhachoyan/homelab-hub`, auto-built via `.github/workflows/build-hub.yml`):
+  - Serves `notify.nverk.me` (`/speak`, `/announce`, `/mcp`, quiet hours `22-8`) and `hub.nverk.me` (`/api/status`, `/api/events`, `/api/alexa/devices`).
+  - Uses `alexa-remote2` with a persisted cookie (`/data/alexa-auth.json`) for Echo TTS/announcements and Alexa-paired smarthome discovery.
+  - Subscribes to `frigate/events` on Mosquitto to announce front doorbell rings on the Echo.
+
+## Storage (`k3s-server-01`)
+
+- **32 GB root disk (`/`)**: OS and k3s `local-path-wffc` PVCs for app configs (`jellyfin`, `jellyseerr`, `radarr`, `sonarr`, `prowlarr`, `decypharr`, `hub`).
+- **100 GB data disk (`/mnt/longhorn/`)**: Shared local symlink tree (`/mnt/longhorn/media`, mounted at `/data`), Decypharr read cache (`/mnt/longhorn/decypharr-cache`, 40 GB cap), and Jellyfin transcode cache (`/mnt/longhorn/jellyfin-cache`).
+
+## Endpoints
+
+| Hostname / Address | Target | Notes |
+|---|---|---|
+| `tv.nverk.me`, `jellyfin.nverk.me` | Jellyfin | Shared externally; Quick Sync transcoding |
+| `requests.nverk.me`, `jellyseerr.nverk.me` | Jellyseerr | Media requests |
+| `radarr.nverk.me`, `sonarr.nverk.me`, `prowlarr.nverk.me` | `*arr` stack | Media management |
+| `notify.nverk.me`, `hub.nverk.me` | `homelab-hub` | Bearer-auth (`NOTIFY_API_TOKEN`) except `/healthz` |
+| `100.115.227.90:31883` (Tailscale) | Mosquitto | Frigate MQTT ingest |
+| `kubectl -n media port-forward svc/decypharr 8282:8282` | Decypharr | Cluster-internal UI |

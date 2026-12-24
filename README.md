@@ -1,40 +1,17 @@
-# Homelab k3s Cluster
+# Homelab Cluster
 
-Minimal homelab setup for media workloads
+Single-node k3s media & automation cluster on Proxmox.
 
-## Stack
+## Layout
 
-- Platform: MetalLB, Traefik, Cloudflared, Intel GPU device plugin
-- Workloads: Radarr, Sonarr, Prowlarr, Decypharr, Jellyfin, Jellyseerr
-- Automation & Notifications (`apps/hub`, namespace `automation`): Mosquitto (MQTT broker for Frigate) and `homelab-hub` (`hub.nverk.me` / `notify.nverk.me`) handling Alexa Echo speech/announcements (REST + MCP) and Frigate doorbell announcements
-- Streaming: Decypharr adds Real-Debrid content as symlinks into a FUSE mount, so Sonarr/Radarr can import titles without downloading them
-- Hardware transcoding: Jellyfin uses Intel Quick Sync through a GVT-g virtual GPU on zeus, exposed to pods by the Intel GPU device plugin
-- Storage:
-  - Media symlinks and streaming/transcode caches on the k3s VM's local 100 GB data disk (`/mnt/longhorn/`)
-  - App config PVCs on k3s `local-path`
-- Proxmox: OpenTofu definitions for brownfield VM import under `proxmox/`
+- `apps/hub/` — TypeScript API (`homelab-hub`) for Alexa Echo notifications (REST + MCP), Frigate MQTT doorbell events, and future UI/Expo clients
+- `kubernetes/` — k3s platform (`metallb`, `traefik`, `cloudflared`, `intel-gpu-plugin`), workloads (`media`, `automation`), and deploy scripts
+- `proxmox/` — OpenTofu VM definitions and Ansible host/Frigate playbooks
+- `docs/architecture.md` — Compact overview of the stack, storage, networking, and endpoints
 
-## Structure
+## Quickstart
 
-- `kubernetes/platform/`: infrastructure manifests and top-level platform kustomization
-- `kubernetes/workloads/`: media namespace, storage, app manifests, and top-level workload kustomization
-- `kubernetes/scripts/apply_secrets.sh`: creates Kubernetes Secrets from local environment variables
-- `kubernetes/scripts/render-traefik.sh`: renders the Traefik Helm chart
-- `kubernetes/scripts/validate.sh`: renders platform, Traefik, and workload manifests
-- `kubernetes/scripts/deploy.sh`: ordered deployment workflow
-- `proxmox/scripts/reconcile-k3s-node-dns.sh`: enforces the live k3s node DNS settings through the Proxmox guest agent
-- `proxmox/`: Proxmox OpenTofu state and workflow documentation
-- `proxmox/ansible/`: Ansible playbook for Proxmox node OS settings (headless display for AMT remote screen, VirGL host libraries, GVT-g on zeus, UPS shutdown via NUT)
-
-## Workflow
-
-Install the command-line tools used by the Kubernetes helper scripts: `kubectl`,
-`helm`, and `kubeconform`.
-
-Secrets are supplied from environment variables. With direnv, `.envrc` loads the
-ignored local `.env` file automatically; use the variable names in
-`.env.example`. You can also export the same variables in your shell directly.
-Run `direnv allow` after changing `.envrc`.
+Requires `kubectl`, `helm`, `kubeconform`, and secrets loaded via `.env` (see `.env.example`, loaded automatically with `direnv`).
 
 ```sh
 kubernetes/scripts/apply_secrets.sh
@@ -42,8 +19,4 @@ kubernetes/scripts/validate.sh
 kubernetes/scripts/deploy.sh
 ```
 
-For the Proxmox workflow, see `proxmox/README.md`.
-
-Traefik is rendered directly with Helm instead of through Kustomize because the
-current Kustomize Helm integration calls a Helm v3-only flag and fails with Helm
-v4.
+See [docs/architecture.md](docs/architecture.md) for stack details, [proxmox/README.md](proxmox/README.md) for OpenTofu, [proxmox/ansible/README.md](proxmox/ansible/README.md) for Ansible/Frigate, and [kubernetes/workloads/decypharr/README.md](kubernetes/workloads/decypharr/README.md) for Real-Debrid setup.
