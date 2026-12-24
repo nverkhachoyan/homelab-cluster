@@ -142,7 +142,7 @@ shuts zeus down at low battery.
   zeus, which hosts the gateway, reaches low battery.
 
 Check: `upsc -c cyberpower` on zeus lists the logged-in clients, and
-`upsc cyberpower@192.168.1.80` on any node shows the UPS status (`OL` on mains
+`upsc cyberpower@192.168.1.11` on any node shows the UPS status (`OL` on mains
 power, `OB` on battery).
 
 The nodes don't power back on by themselves when mains power returns, because

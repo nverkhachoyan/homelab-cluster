@@ -1,5 +1,5 @@
 nut_server_host: zeus
-nut_server_address: 192.168.1.80
+nut_server_address: 192.168.1.11
 nut_ups_name: cyberpower
 nut_remote_user: upsmon_remote
 # Shut down this long after the UPS switches to battery, instead of waiting for

@@ -4,19 +4,19 @@ all:
     proxmox_nodes:
       hosts:
         zeus:
-          ansible_host: 192.168.1.80
+          ansible_host: 192.168.1.11
           lan_mac: "ac:e2:d3:0d:f7:35"
         apollo:
-          ansible_host: 192.168.1.146
+          ansible_host: 192.168.1.15
           lan_mac: "ac:e2:d3:0d:c4:f9"
         athena:
-          ansible_host: 192.168.1.127
+          ansible_host: 192.168.1.13
           lan_mac: "ac:e2:d3:15:9f:14"
         hera:
-          ansible_host: 192.168.1.77
+          ansible_host: 192.168.1.14
           lan_mac: "10:e7:c6:16:4c:85"
         poseidon:
-          ansible_host: 192.168.1.81
+          ansible_host: 192.168.1.12
           lan_mac: "ac:e2:d3:0e:31:62"
       vars:
         ansible_user: root
