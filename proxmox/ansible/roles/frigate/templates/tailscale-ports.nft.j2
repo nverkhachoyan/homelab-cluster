@@ -1,16 +1,11 @@
 # Only Frigate's web UI and WebRTC are reachable over Tailscale, because the
 # machine is shared with other people's Tailscale accounts. Runs before Docker's
 # port redirects (dstnat, -100), which would otherwise bypass it.
-#
-# The camera streams on 8554 have no login, so on the LAN only Home Assistant
-# gets them.
 table inet tailscale_ports
 delete table inet tailscale_ports
 table inet tailscale_ports {
   chain prerouting {
     type filter hook prerouting priority -150; policy accept;
-    iifname "eth0" tcp dport 8554 ip saddr != {{ frigate_home_assistant_ip }} drop
-    iifname "eth0" tcp dport 8554 meta nfproto ipv6 drop
     iifname != "tailscale0" accept
     ct state established,related accept
     meta l4proto { icmp, ipv6-icmp } accept

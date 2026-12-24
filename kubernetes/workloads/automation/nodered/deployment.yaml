@@ -1,0 +1,102 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nodered
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: nodered
+  template:
+    metadata:
+      labels:
+        app: nodered
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: k3s-server-01
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: install-nodes
+          # nodered/node-red:4.1.12
+          image: nodered/node-red@sha256:00fffe22270e5d7428240f1ba249dcb5ef7559e2744ffe0878d6d5eb94d032c8
+          command:
+            - sh
+            - -ec
+            - |
+              if [ ! -d /data/node_modules/node-red-contrib-alexa-remote2-applestrudel ]; then
+                npm --prefix /data install --no-audit --no-fund node-red-contrib-alexa-remote2-applestrudel@5.1.2
+              fi
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      containers:
+        - name: nodered
+          # nodered/node-red:4.1.12
+          image: nodered/node-red@sha256:00fffe22270e5d7428240f1ba249dcb5ef7559e2744ffe0878d6d5eb94d032c8
+          env:
+            - name: TZ
+              value: America/Los_Angeles
+            - name: MQTT_NODERED_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: automation-secrets
+                  key: mqtt_nodered_password
+            - name: NOTIFY_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: automation-secrets
+                  key: notify_api_token
+          ports:
+            - name: http
+              containerPort: 1880
+            - name: alexa-proxy
+              containerPort: 3456
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: nodered-data-pvc-lp

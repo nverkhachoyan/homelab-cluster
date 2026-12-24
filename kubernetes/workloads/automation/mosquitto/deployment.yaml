@@ -1,0 +1,109 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mosquitto
+spec:
+  replicas: 1
+  revisionHistoryLimit: 2
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: mosquitto
+  template:
+    metadata:
+      labels:
+        app: mosquitto
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: k3s-server-01
+      securityContext:
+        fsGroup: 1883
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: render-config
+          # eclipse-mosquitto:2
+          image: eclipse-mosquitto@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
+          command:
+            - sh
+            - -ec
+            - |
+              cat > /mosquitto/config/mosquitto.conf <<'CONF'
+              listener 1883 0.0.0.0
+              allow_anonymous false
+              password_file /mosquitto/config/passwd
+              persistence true
+              persistence_location /mosquitto/data/
+              log_dest stdout
+              CONF
+              touch /mosquitto/config/passwd
+              chmod 0700 /mosquitto/config/passwd
+              mosquitto_passwd -b /mosquitto/config/passwd frigate "$MQTT_FRIGATE_PASSWORD"
+              mosquitto_passwd -b /mosquitto/config/passwd nodered "$MQTT_NODERED_PASSWORD"
+          env:
+            - name: MQTT_FRIGATE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: automation-secrets
+                  key: mqtt_frigate_password
+            - name: MQTT_NODERED_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: automation-secrets
+                  key: mqtt_nodered_password
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1883
+            runAsGroup: 1883
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: config
+              mountPath: /mosquitto/config
+      containers:
+        - name: mosquitto
+          # eclipse-mosquitto:2
+          image: eclipse-mosquitto@sha256:fa12172a051310efe5bcb7a6a11b77bd5faacb82cbacd7742aa758bf024fd8e4
+          ports:
+            - name: mqtt
+              containerPort: 1883
+          resources:
+            requests:
+              cpu: "10m"
+              memory: "16Mi"
+            limits:
+              cpu: "200m"
+              memory: "64Mi"
+          readinessProbe:
+            tcpSocket:
+              port: mqtt
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: mqtt
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1883
+            runAsGroup: 1883
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: config
+              mountPath: /mosquitto/config
+              readOnly: true
+            - name: data
+              mountPath: /mosquitto/data
+      volumes:
+        - name: config
+          emptyDir: {}
+        - name: data
+          emptyDir: {}

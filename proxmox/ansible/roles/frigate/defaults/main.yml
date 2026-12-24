@@ -5,8 +5,9 @@ frigate_dir: /opt/frigate
 frigate_media_disk: /dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-scsi1
 frigate_media_dir: /srv/frigate
 frigate_doorbell_ip: 192.168.1.62
-# Runs the MQTT broker, and is the only LAN machine allowed to use RTSP.
-frigate_home_assistant_ip: 192.168.1.252
+# Mosquitto MQTT broker on k3s-server-01 (reached over Tailscale).
+frigate_mqtt_host: 100.115.227.90
+frigate_mqtt_port: 31883
 # Named after the release and the patch, so changing either rebuilds the file and
 # makes Compose recreate the container.
 frigate_patched_file: >-

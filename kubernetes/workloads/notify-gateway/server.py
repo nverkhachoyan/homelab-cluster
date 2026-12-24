@@ -1,7 +1,7 @@
-"""Notify gateway: lets external agents speak through the Echo via Home Assistant.
+"""Notify gateway: lets external agents speak through the Echo via Node-RED.
 
-Agents only get NOTIFY_API_TOKEN, which can speak and announce. The Home
-Assistant token stays inside the cluster.
+Agents only get NOTIFY_API_TOKEN, which can speak and announce. Node-RED
+handles the Alexa session inside the cluster.
 
 Endpoints (all but /healthz need "Authorization: Bearer <NOTIFY_API_TOKEN>"):
   GET  /healthz
@@ -20,9 +20,11 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 API_TOKEN = os.environ["NOTIFY_API_TOKEN"]
-HA_TOKEN = os.environ["HA_TOKEN"]
-HA_URL = os.environ.get("HA_URL", "http://192.168.1.252:8123").rstrip("/")
-ALEXA_DEVICE = os.environ.get("ALEXA_DEVICE", "notify.nver_s_room_nver_s_echo")
+NODERED_URL = os.environ.get(
+    "NODERED_URL",
+    "http://nodered.automation.svc.cluster.local:1880/alexa/notify",
+).rstrip("/")
+ALEXA_DEVICE = os.environ.get("ALEXA_DEVICE", "Nver's Echo")
 QUIET_HOURS = os.environ.get("QUIET_HOURS", "22-8")
 PORT = int(os.environ.get("PORT", "8080"))
 
@@ -48,29 +50,23 @@ def notify(mode: str, message: str, urgent: bool) -> dict:
         log.info("skipped (quiet hours) %s: %s", mode, message)
         return {"status": "skipped", "reason": f"quiet hours ({QUIET_HOURS}); set urgent to override"}
 
-    body = json.dumps({"entity_id": f"{ALEXA_DEVICE}_{mode}", "message": message}).encode()
+    body = json.dumps({"mode": mode, "device": ALEXA_DEVICE, "message": message}).encode()
     request = urllib.request.Request(
-        f"{HA_URL}/api/services/notify/send_message",
+        NODERED_URL,
         data=body,
         method="POST",
-        headers={"Authorization": f"Bearer {HA_TOKEN}", "Content-Type": "application/json"},
+        headers={"Authorization": f"Bearer {API_TOKEN}", "Content-Type": "application/json"},
     )
     try:
         with urllib.request.urlopen(request, timeout=15) as response:
-            changed = json.loads(response.read() or b"[]")
+            response.read()
     except urllib.error.HTTPError as err:
-        log.error("home assistant returned %s for %s", err.code, mode)
-        raise RuntimeError(f"Home Assistant returned HTTP {err.code}") from err
+        detail = err.read().decode(errors="replace").strip()
+        log.error("node-red returned %s for %s: %s", err.code, mode, detail)
+        raise RuntimeError(f"Alexa backend returned HTTP {err.code}") from err
     except urllib.error.URLError as err:
-        log.error("home assistant unreachable: %s", err.reason)
-        raise RuntimeError("Home Assistant is unreachable") from err
-
-    # HA answers 200 even when it skips an unavailable entity (e.g. while it
-    # restarts); the response lists the entities it actually updated.
-    if not changed:
-        log.error("not delivered %s (Echo unavailable in Home Assistant): %s", mode, message)
-        raise RuntimeError("Not delivered: the Echo is unavailable in Home Assistant right now "
-                           "(it may be offline or Home Assistant is restarting). Try again in a minute.")
+        log.error("node-red unreachable: %s", err.reason)
+        raise RuntimeError("Alexa backend is unreachable") from err
 
     log.info("sent %s%s: %s", mode, " (urgent)" if urgent else "", message)
     return {"status": "sent"}

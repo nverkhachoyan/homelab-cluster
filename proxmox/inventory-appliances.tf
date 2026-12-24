@@ -39,13 +39,15 @@ locals {
       ]
     }
 
+    # Retired in favor of Mosquitto + Node-RED on k3s; kept powered off for now
+    # as a fallback before deleting the VM.
     home_assistant = {
       node_name  = "apollo"
       vm_id      = 107
       name       = "home-assistant"
       tags       = ["homeassistant"]
-      on_boot    = true
-      started    = true
+      on_boot    = false
+      started    = false
       bios       = "ovmf"
       machine    = "q35"
       boot_order = ["scsi0"]

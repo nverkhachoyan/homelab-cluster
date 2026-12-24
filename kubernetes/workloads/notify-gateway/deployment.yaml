@@ -31,17 +31,12 @@ spec:
               value: America/Los_Angeles
             - name: PYTHONDONTWRITEBYTECODE
               value: "1"
-            - name: HA_URL
-              value: http://192.168.1.252:8123
+            - name: NODERED_URL
+              value: http://nodered.automation.svc.cluster.local:1880/alexa/notify
             - name: ALEXA_DEVICE
-              value: notify.nver_s_room_nver_s_echo
+              value: "Nver's Echo"
             - name: QUIET_HOURS
               value: "22-8"
-            - name: HA_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: notify-gateway-secrets
-                  key: ha_token
             - name: NOTIFY_API_TOKEN
               valueFrom:
                 secretKeyRef:

@@ -165,7 +165,7 @@ if it's blank, and runs the release pinned in
 Camera logins are not in the repo. Create `/opt/frigate/.env` on the VM (mode
 0600, owned by root) with `FRIGATE_DOORBELL_USER` and
 `FRIGATE_DOORBELL_PASSWORD`, URL-encoded because they go into stream URLs, and
-`FRIGATE_MQTT_PASSWORD` (see Home Assistant below).
+`FRIGATE_MQTT_PASSWORD` (matching `MQTT_FRIGATE_PASSWORD` for Mosquitto on k3s).
 Without it, the playbook's config check fails.
 
 Pressing the doorbell raises a `doorbell` alert in Frigate. The doorbell POSTs
@@ -183,18 +183,9 @@ upgrade, bump `frigate_version` and run the playbook. If the patch step fails,
 Frigate keeps running the old release; redo the patch against the new
 `frigate/review/maintainer.py`, or drop it if Frigate has fixed this.
 
-Home Assistant connects to Frigate with the
-[Frigate integration](https://github.com/blakeblackshear/frigate-hass-integration),
-installed from Settings > Marketplace. Three things have to line up:
-
-- Frigate sends events to the Mosquitto app on Home Assistant, using the
-  `frigate` login from that app's options.
-- The integration logs in to `https://<vm>:8971` as Frigate's view-only
-  `homeassistant` user, with SSL verification off (self-signed certificate).
-- Home Assistant reads live video from port 8554. Those streams have no login,
-  so `tailscale-ports.nft.j2` blocks that port for everyone else. If Home
-  Assistant's address changes, update `frigate_home_assistant_ip` and the MQTT
-  `host` in the live config.
+Frigate publishes events over Tailscale to the Mosquitto MQTT broker on
+`k3s-server-01` (`100.115.227.90:31883`) using the `frigate` login, where
+Node-RED subscribes to doorbell ring events to announce them on the Echo.
 
 Face recognition downloads its models the first time Frigate starts with it
 enabled, but only loads them at startup. After a rebuild, restart Frigate once

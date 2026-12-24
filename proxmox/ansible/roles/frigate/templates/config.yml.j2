@@ -1,9 +1,10 @@
 version: 0.18-0
 
-# Home Assistant's broker. Frigate retries in the background if it's down.
+# Mosquitto broker on k3s (over Tailscale). Frigate retries in the background if it's down.
 mqtt:
   enabled: true
-  host: {{ frigate_home_assistant_ip }}
+  host: {{ frigate_mqtt_host }}
+  port: {{ frigate_mqtt_port }}
   user: frigate
   password: "{FRIGATE_MQTT_PASSWORD}"
 
