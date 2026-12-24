@@ -23,7 +23,7 @@ spec:
         kubernetes.io/hostname: k3s-server-01
       containers:
         - name: radarr
-          image: lscr.io/linuxserver/radarr@sha256:2b2c1c05eb3f648d2c80dfab9486147dd7bb0ad4d77fa972fc1c5de8f1da3738
+          image: lscr.io/linuxserver/radarr@sha256:70ac2568d013c5dbdd19c4d44096aa21bf6bd4f72df1c0acbb5a032074b3ca3d
           env:
             - name: PUID
               value: "1000"

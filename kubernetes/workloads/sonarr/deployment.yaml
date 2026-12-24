@@ -23,7 +23,7 @@ spec:
         kubernetes.io/hostname: k3s-server-01
       containers:
         - name: sonarr
-          image: lscr.io/linuxserver/sonarr@sha256:4b025354d338999e03bf6dbdadcdde94815d39d4a5aba5de3cdc86a56d7d6c51
+          image: lscr.io/linuxserver/sonarr@sha256:cc6192b35a9e29b784f7ea5f5d0aed048efbecc31289283c502814c51cb56ec7
           env:
             - name: PUID
               value: "1000"
