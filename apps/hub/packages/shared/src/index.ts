@@ -11,6 +11,18 @@ export interface NotifyResponse {
   reason?: string;
 }
 
+export interface NotificationLogEntry {
+  id: string;
+  mode: NotifyMode;
+  device: string;
+  message: string;
+  urgent: boolean;
+  status: "sent" | "skipped" | "error";
+  reason?: string;
+  source: "http" | "mcp" | "doorbell";
+  timestamp: string;
+}
+
 export interface AlexaDevice {
   serialNumber: string;
   name: string;
@@ -23,6 +35,12 @@ export interface SmarthomeEntity {
   name: string;
   description: string;
   provider?: string;
+  controllable: boolean;
+}
+
+export interface SmarthomeActionRequest {
+  entityId: string;
+  action: "turnOn" | "turnOff";
 }
 
 export interface FrigateEventSummary {
@@ -35,8 +53,42 @@ export interface FrigateEventSummary {
   announced: boolean;
 }
 
+export interface JellyfinSession {
+  id: string;
+  user: string;
+  client: string;
+  device: string;
+  title: string;
+  subtitle?: string;
+  playMethod: string;
+  isPaused: boolean;
+  progressPercent: number;
+}
+
+export interface MediaStatus {
+  jellyfin: {
+    configured: boolean;
+    online: boolean;
+    movieCount: number;
+    seriesCount: number;
+    episodeCount: number;
+    activeSessions: JellyfinSession[];
+    error?: string;
+  };
+  realDebrid: {
+    configured: boolean;
+    online: boolean;
+    username?: string;
+    accountType?: string;
+    premiumDaysLeft?: number;
+    expiration?: string;
+    error?: string;
+  };
+}
+
 export interface HubStatus {
   status: "ok";
+  userEmail?: string;
   uptimeSeconds: number;
   quietHours: string;
   inQuietHours: boolean;

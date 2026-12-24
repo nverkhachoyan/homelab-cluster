@@ -28,7 +28,7 @@ spec:
       containers:
         - name: hub
           image: ghcr.io/nverkhachoyan/homelab-hub:latest
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           ports:
             - name: http
               containerPort: 8080
@@ -54,6 +54,22 @@ spec:
                 secretKeyRef:
                   name: automation-secrets
                   key: mqtt_hub_password
+            - name: CF_ACCESS_TEAM_DOMAIN
+              value: nverk.cloudflareaccess.com
+            - name: CF_ACCESS_AUD
+              value: 402f712ea5ec848cfd490f771b731094e82bc1458a47f931206659ad6d1daf8e
+            - name: JELLYFIN_URL
+              value: http://jellyfin-service.media.svc.cluster.local:8096
+            - name: JELLYFIN_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: automation-secrets
+                  key: jellyfin_api_key
+            - name: REALDEBRID_API_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: automation-secrets
+                  key: realdebrid_api_token
             - name: NOTIFY_API_TOKEN
               valueFrom:
                 secretKeyRef:

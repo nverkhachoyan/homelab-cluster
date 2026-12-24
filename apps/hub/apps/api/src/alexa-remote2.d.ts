@@ -58,6 +58,13 @@ declare module "alexa-remote2" {
       callback: (err?: Error | null, data?: AlexaSmarthomeRawEntity[]) => void,
     ): void;
 
+    executeSmarthomeDeviceAction(
+      entityIds: string | string[],
+      parameters: Record<string, unknown>,
+      entityType: "APPLIANCE" | "GROUP",
+      callback?: (err?: Error | null, data?: unknown) => void,
+    ): void;
+
     stop(): void;
   }
 }

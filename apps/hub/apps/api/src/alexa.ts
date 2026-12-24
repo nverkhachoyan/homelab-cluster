@@ -1,15 +1,24 @@
 import fs from "node:fs";
 import path from "node:path";
 import AlexaRemote from "alexa-remote2";
-import type { AlexaDevice, NotifyMode, SmarthomeEntity } from "@hub/shared";
+import type {
+  AlexaDevice,
+  NotificationLogEntry,
+  NotifyMode,
+  SmarthomeEntity,
+} from "@hub/shared";
 import type { Config } from "./config.js";
 
 export type AlexaState = "initializing" | "waiting_proxy" | "ready" | "error";
+
+const MAX_NOTIFICATION_LOG = 30;
+const CONTROLLABLE_PROVIDERS = new Set(["LIGHT", "SMARTPLUG", "SWITCH"]);
 
 export class AlexaService {
   private alexa = new AlexaRemote();
   private state: AlexaState = "initializing";
   private lastError?: string;
+  private notificationLog: NotificationLogEntry[] = [];
   private readonly config: Config;
 
   constructor(config: Config) {
@@ -23,6 +32,21 @@ export class AlexaService {
       defaultDevice: this.config.alexaDevice,
       lastError: this.lastError,
     };
+  }
+
+  getNotificationLog(): NotificationLogEntry[] {
+    return [...this.notificationLog];
+  }
+
+  recordNotification(entry: Omit<NotificationLogEntry, "id" | "timestamp">): void {
+    this.notificationLog.unshift({
+      ...entry,
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      timestamp: new Date().toISOString(),
+    });
+    if (this.notificationLog.length > MAX_NOTIFICATION_LOG) {
+      this.notificationLog.length = MAX_NOTIFICATION_LOG;
+    }
   }
 
   start(): void {
@@ -93,12 +117,14 @@ export class AlexaService {
 
   getDevices(): AlexaDevice[] {
     const map = this.alexa.serialNumbers ?? {};
-    return Object.values(map).map((d) => ({
-      serialNumber: d.serialNumber,
-      name: d.accountName,
-      family: d.deviceFamily,
-      online: Boolean(d.online),
-    }));
+    return Object.values(map)
+      .filter((d) => d.deviceFamily !== "VOX")
+      .map((d) => ({
+        serialNumber: d.serialNumber,
+        name: d.accountName,
+        family: d.deviceFamily,
+        online: Boolean(d.online),
+      }));
   }
 
   async getSmarthomeEntities(): Promise<SmarthomeEntity[]> {
@@ -110,13 +136,36 @@ export class AlexaService {
         if (err) return reject(err);
         const list = Array.isArray(data) ? data : [];
         resolve(
-          list.map((e) => ({
-            id: e.id,
-            name: e.displayName ?? e.id,
-            description: e.description ?? "",
-            provider: e.providerData?.deviceType,
-          })),
+          list
+            .filter((e) => !e.id.startsWith("virtual@"))
+            .map((e) => {
+              const provider = e.providerData?.deviceType;
+              return {
+                id: e.id,
+                name: e.displayName ?? e.id,
+                description: e.description ?? "",
+                provider,
+                controllable: Boolean(provider && CONTROLLABLE_PROVIDERS.has(provider)),
+              };
+            }),
         );
+      });
+    });
+  }
+
+  async setSmarthomePower(entityId: string, action: "turnOn" | "turnOff"): Promise<void> {
+    if (this.state !== "ready") {
+      throw new Error(`Alexa not ready (state=${this.state})`);
+    }
+    await new Promise<void>((resolve, reject) => {
+      this.alexa.executeSmarthomeDeviceAction(entityId, { action }, "APPLIANCE", (err, res) => {
+        if (err) return reject(err);
+        const parsed = res as { errors?: Array<{ code?: string; message?: string }> } | undefined;
+        if (parsed?.errors && parsed.errors.length > 0) {
+          const first = parsed.errors[0];
+          return reject(new Error(first.message || first.code || "Smarthome action failed"));
+        }
+        resolve();
       });
     });
   }

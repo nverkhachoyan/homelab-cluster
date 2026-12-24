@@ -28,6 +28,7 @@ apply_secret() {
 
 require_env CLOUDFLARE_TUNNEL_TOKEN
 require_env REALDEBRID_API_TOKEN
+require_env JELLYFIN_KEY
 require_env NOTIFY_API_TOKEN
 require_env MQTT_FRIGATE_PASSWORD
 require_env MQTT_HUB_PASSWORD
@@ -45,6 +46,8 @@ apply_secret media realdebrid-secrets \
 apply_secret automation automation-secrets \
   --from-file=mqtt_frigate_password=<(printf '%s' "$MQTT_FRIGATE_PASSWORD") \
   --from-file=mqtt_hub_password=<(printf '%s' "$MQTT_HUB_PASSWORD") \
-  --from-file=notify_api_token=<(printf '%s' "$NOTIFY_API_TOKEN")
+  --from-file=notify_api_token=<(printf '%s' "$NOTIFY_API_TOKEN") \
+  --from-file=jellyfin_api_key=<(printf '%s' "$JELLYFIN_KEY") \
+  --from-file=realdebrid_api_token=<(printf '%s' "$REALDEBRID_API_TOKEN")
 
 echo "Secrets applied."

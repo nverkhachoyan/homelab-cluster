@@ -48,19 +48,50 @@ export function createNotifyRoutes(config: Config, alexa: AlexaService): Hono {
     mode: NotifyMode,
     message: string,
     urgent: boolean,
+    source: "http" | "mcp",
     device?: string,
   ): Promise<NotifyResponse> {
+    const targetDevice = (device || config.alexaDevice).trim();
     if (!urgent && isInQuietHours(config.quietHours)) {
+      const reason = `quiet hours (${config.quietHours}); set urgent to override`;
       console.log(`[notify] skipped (quiet hours) ${mode}: ${message}`);
-      return {
+      alexa.recordNotification({
+        mode,
+        device: targetDevice,
+        message,
+        urgent,
         status: "skipped",
-        reason: `quiet hours (${config.quietHours}); set urgent to override`,
-      };
+        reason,
+        source,
+      });
+      return { status: "skipped", reason };
     }
 
-    await alexa.notify(mode, message, device);
-    console.log(`[notify] sent ${mode}${urgent ? " (urgent)" : ""}: ${message}`);
-    return { status: "sent" };
+    try {
+      await alexa.notify(mode, message, targetDevice);
+      alexa.recordNotification({
+        mode,
+        device: targetDevice,
+        message,
+        urgent,
+        status: "sent",
+        source,
+      });
+      console.log(`[notify] sent ${mode}${urgent ? " (urgent)" : ""}: ${message}`);
+      return { status: "sent" };
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err);
+      alexa.recordNotification({
+        mode,
+        device: targetDevice,
+        message,
+        urgent,
+        status: "error",
+        reason,
+        source,
+      });
+      throw err;
+    }
   }
 
   async function handleNotifyHttp(mode: NotifyMode, body: unknown) {
@@ -70,7 +101,7 @@ export function createNotifyRoutes(config: Config, alexa: AlexaService): Hono {
       return { status: 400 as const, body: { error: "message is required" } };
     }
     try {
-      const outcome = await sendNotify(mode, message, Boolean(req.urgent), req.device);
+      const outcome = await sendNotify(mode, message, Boolean(req.urgent), "http", req.device);
       return { status: 200 as const, body: outcome };
     } catch (err) {
       const detail = err instanceof Error ? err.message : String(err);
@@ -150,7 +181,7 @@ export function createNotifyRoutes(config: Config, alexa: AlexaService): Hono {
         };
       }
       try {
-        const outcome = await sendNotify(name, message, Boolean(args.urgent));
+        const outcome = await sendNotify(name, message, Boolean(args.urgent), "mcp");
         const text =
           outcome.status === "sent" ? "Sent." : `Not sent: ${outcome.reason}.`;
         return {

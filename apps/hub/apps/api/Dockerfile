@@ -5,11 +5,13 @@ WORKDIR /workspace
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml tsconfig.base.json ./
 COPY packages/shared/package.json packages/shared/
 COPY apps/api/package.json apps/api/
+COPY apps/web/package.json apps/web/
 RUN pnpm install --frozen-lockfile
 
 COPY packages/shared packages/shared
 COPY apps/api apps/api
-RUN pnpm -r build && pnpm --filter @hub/api deploy --prod /out
+COPY apps/web apps/web
+RUN pnpm -r build && pnpm --filter @hub/api deploy --prod /out && cp -r apps/web/dist /out/public
 
 FROM node:24-alpine
 WORKDIR /app

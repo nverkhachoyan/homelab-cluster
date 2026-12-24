@@ -96,9 +96,26 @@ export class MqttBridge {
       try {
         await this.alexa.notify("announce", this.config.doorbellMessage);
         announced = true;
+        this.alexa.recordNotification({
+          mode: "announce",
+          device: this.config.alexaDevice,
+          message: this.config.doorbellMessage,
+          urgent: true,
+          status: "sent",
+          source: "doorbell",
+        });
         console.log(`[mqtt] doorbell ring announced: ${this.config.doorbellMessage}`);
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
+        this.alexa.recordNotification({
+          mode: "announce",
+          device: this.config.alexaDevice,
+          message: this.config.doorbellMessage,
+          urgent: true,
+          status: "error",
+          reason: msg,
+          source: "doorbell",
+        });
         console.error(`[mqtt] doorbell announce failed: ${msg}`);
       }
     }

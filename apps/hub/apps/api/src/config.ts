@@ -1,6 +1,9 @@
 export interface Config {
   port: number;
   apiToken: string;
+  cfAccessTeamDomain: string;
+  cfAccessAud: string;
+  publicDir: string;
   quietHours: string;
   alexaDevice: string;
   alexaCookieFile: string;
@@ -15,6 +18,9 @@ export interface Config {
   doorbellCamera: string;
   doorbellLabel: string;
   doorbellMessage: string;
+  jellyfinUrl: string;
+  jellyfinApiKey: string;
+  realDebridApiToken: string;
 }
 
 function requiredEnv(name: string): string {
@@ -29,6 +35,9 @@ export function loadConfig(): Config {
   return {
     port: Number(process.env.PORT ?? "8080"),
     apiToken: requiredEnv("NOTIFY_API_TOKEN"),
+    cfAccessTeamDomain: (process.env.CF_ACCESS_TEAM_DOMAIN ?? "").trim(),
+    cfAccessAud: (process.env.CF_ACCESS_AUD ?? "").trim(),
+    publicDir: process.env.PUBLIC_DIR ?? "public",
     quietHours: process.env.QUIET_HOURS ?? "22-8",
     alexaDevice: process.env.ALEXA_DEVICE ?? "Nver's Echo",
     alexaCookieFile: process.env.ALEXA_COOKIE_FILE ?? "/data/alexa-auth.json",
@@ -38,10 +47,13 @@ export function loadConfig(): Config {
     alexaServiceHost: process.env.ALEXA_SERVICE_HOST ?? "pitangui.amazon.com",
     alexaLanguage: process.env.ALEXA_LANGUAGE ?? "en-US",
     mqttUrl: process.env.MQTT_URL ?? "mqtt://mosquitto:1883",
-    mqttUsername: process.env.MQTT_USERNAME ?? "nodered",
+    mqttUsername: process.env.MQTT_USERNAME ?? "hub",
     mqttPassword: process.env.MQTT_PASSWORD ?? "",
     doorbellCamera: process.env.DOORBELL_CAMERA ?? "doorbell",
     doorbellLabel: process.env.DOORBELL_LABEL ?? "doorbell",
     doorbellMessage: process.env.DOORBELL_MESSAGE ?? "Someone is at the front door",
+    jellyfinUrl: (process.env.JELLYFIN_URL ?? "").trim().replace(/\/+$/, ""),
+    jellyfinApiKey: (process.env.JELLYFIN_API_KEY ?? "").trim(),
+    realDebridApiToken: (process.env.REALDEBRID_API_TOKEN ?? "").trim(),
   };
 }
