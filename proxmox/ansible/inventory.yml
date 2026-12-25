@@ -38,5 +38,5 @@ all:
     guests:
       hosts:
         frigate:
-          ansible_host: 192.168.1.21
+          ansible_host: 192.168.1.22
           ansible_user: nverk

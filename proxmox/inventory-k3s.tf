@@ -22,7 +22,7 @@ locals {
       ]
       initialization = {
         dns          = { domain = "alligator-rainbow.ts.net", servers = ["1.1.1.1", "1.0.0.1"] }
-        ipv4         = { address = "192.168.1.20/24", gateway = "192.168.1.1" }
+        ipv4         = { address = "192.168.1.21/24", gateway = "192.168.1.1" }
         user_account = { username = "nverk", keys = local.default_ssh_keys_with_comment }
       }
       operating_system = { type = "l26" }

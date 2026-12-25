@@ -6,7 +6,7 @@ frigate_media_disk: /dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-scsi1
 frigate_media_dir: /srv/frigate
 frigate_doorbell_ip: 192.168.1.62
 # Mosquitto MQTT broker on k3s-server-01 (direct LAN NodePort).
-frigate_mqtt_host: 192.168.1.20
+frigate_mqtt_host: 192.168.1.21
 frigate_mqtt_port: 31883
 # Named after the release and the patch, so changing either rebuilds the file and
 # makes Compose recreate the container.
