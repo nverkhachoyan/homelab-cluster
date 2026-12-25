@@ -44,6 +44,8 @@
   changed_when: true
   no_log: true
 
+# Fleecing buffers guest writes on the local disk, so a slow network link to the
+# backup server can't slow the VMs down.
 - name: Schedule the nightly backup
   ansible.builtin.command: >-
     pvesh {{ 'set /cluster/backup/' ~ backup_client_job if 'job' in backup_client_state.stdout_lines
@@ -53,6 +55,7 @@
     --vmid {{ backup_client_vms | join(',') }}
     --mode snapshot
     --prune-backups keep-all=1
+    --fleecing enabled=1,storage={{ backup_client_fleecing_storage }}
     --notes-template {{ "{{guestname}}" | quote }}
     --enabled 1
   changed_when: "'job' not in backup_client_state.stdout_lines"
