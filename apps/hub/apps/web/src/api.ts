@@ -7,6 +7,7 @@ import type {
   FrigateSnapshotSummary,
   HubStatus,
   MediaStatus,
+  NetworkStatus,
   NotificationLogEntry,
   NotionTask,
   NotifyMode,
@@ -41,6 +42,7 @@ export function snapshotUrl({ camera, label, version }: FrigateSnapshotSummary):
 export const api = {
   getStatus: () => request<HubStatus>("/api/status"),
   getMedia: () => request<MediaStatus>("/api/media"),
+  getNetwork: () => request<NetworkStatus>("/api/network"),
   triggerScan: () => request<{ status: string }>("/api/media/scan", { method: "POST" }),
   getFrigateActivity: () => request<FrigateActivity>("/api/events"),
   getNotifications: () =>

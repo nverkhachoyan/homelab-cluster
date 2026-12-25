@@ -4,6 +4,7 @@ import { DailyFocusCard } from "./cards/DailyFocusCard";
 import { EchoCard } from "./cards/EchoCard";
 import { FrigateCard } from "./cards/FrigateCard";
 import { MediaCard } from "./cards/MediaCard";
+import { NetworkCard } from "./cards/NetworkCard";
 import { SmartHomeCard } from "./cards/SmartHomeCard";
 import { AlertBanners } from "./components/AlertBanners";
 import { Header } from "./components/Header";
@@ -25,6 +26,7 @@ export function App() {
         <ClimateCard climate={climate} quietHours={status.data?.quietHours ?? ""} />
         <FrigateCard />
         <SmartHomeCard alexa={alexa} />
+        <NetworkCard />
       </main>
     </div>
   );

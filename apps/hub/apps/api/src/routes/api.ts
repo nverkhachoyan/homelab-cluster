@@ -16,7 +16,7 @@ export function createApiRoutes(
   services: Services,
   startedAtMs: number,
 ): Hono<{ Variables: { userEmail?: string } }> {
-  const { alexa, mqtt, notifier, frigate, media, notionTasks } = services;
+  const { alexa, mqtt, notifier, frigate, network, media, notionTasks } = services;
   const app = new Hono<{ Variables: { userEmail?: string } }>();
 
   app.get("/status", (c) => {
@@ -77,6 +77,10 @@ export function createApiRoutes(
     } catch (err) {
       return c.json({ error: errorMessage(err) }, 502);
     }
+  });
+
+  app.get("/network", async (c) => {
+    return c.json(await network.getStatus());
   });
 
   app.get("/media", async (c) => {

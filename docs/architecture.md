@@ -31,6 +31,7 @@ Real-Debrid-only streaming pipeline—no local torrenting or NFS:
   - Uses `alexa-remote2` with a persisted cookie (`/data/alexa-auth.json`) for Echo TTS/announcements and Alexa-paired smarthome discovery.
   - Subscribes to `frigate/events` on Mosquitto to announce front doorbell rings on the Echo, and keeps the latest `frigate/+/+/snapshot` images in memory for the dashboard.
   - Controls the Honeywell thermostat over HomeKit and sends the attic diffuser a scent burst when heating or cooling starts. The cooldown starts only after the bridge confirms the burst.
+  - Reads internet, traffic and device-count stats from the Dream Router's local API (`UNIFI_API_KEY`); it never changes router settings.
 - **`ble-bridge`** (`apps/hub/apps/ble-bridge`): Runs outside the cluster, on one machine within Bluetooth range of the diffuser.
   - Topics: `diffuser/vangogh/cmd` (commands), `diffuser/vangogh/state` (retained state and last command result), `diffuser/vangogh/bridge` (retained `online`/`offline`, set to `offline` by the broker if the bridge disappears).
   - Bursts are saved to disk, so a restart still turns the diffuser off on time; a failed auto-off is retried until it works.

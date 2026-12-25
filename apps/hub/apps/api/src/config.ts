@@ -30,6 +30,9 @@ export interface Config {
   scentAutomationFile: string;
   diffuserMac: string;
   alertStateFile: string;
+  unifiUrl: string;
+  unifiApiKey: string;
+  unifiCaCert: string;
 }
 
 function requiredEnv(name: string): string {
@@ -73,5 +76,8 @@ export function loadConfig(): Config {
     scentAutomationFile: process.env.SCENT_AUTOMATION_FILE ?? "/data/scent-automation.json",
     diffuserMac: (process.env.DIFFUSER_MAC ?? "E0:24:01:B3:70:12").trim().toUpperCase(),
     alertStateFile: process.env.ALERT_STATE_FILE ?? "/data/alerts.json",
+    unifiUrl: (process.env.UNIFI_URL ?? "").trim(),
+    unifiApiKey: (process.env.UNIFI_API_KEY ?? "").trim(),
+    unifiCaCert: (process.env.UNIFI_CA_CERT ?? "").trim(),
   };
 }

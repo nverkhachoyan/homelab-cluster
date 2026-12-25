@@ -5,6 +5,7 @@ import { DiffuserService } from "./diffuser.js";
 import { FrigateService } from "./frigate.js";
 import { MediaService } from "./media.js";
 import { MqttBridge } from "./mqtt.js";
+import { NetworkService } from "./network.js";
 import { Notifier } from "./notifier.js";
 import { NotionTasksService } from "./notion.js";
 import { ThermostatService } from "./thermostat.js";
@@ -19,9 +20,21 @@ export function createServices(config: Config) {
   const diffuser = new DiffuserService(config, mqtt);
   const alerts = new AlertService(config, diffuser, notifier);
   const thermostat = new ThermostatService(config);
+  const network = new NetworkService(config);
   const media = new MediaService(config);
   const notionTasks = new NotionTasksService(config);
-  return { alexa, mqtt, notifier, frigate, diffuser, alerts, thermostat, media, notionTasks };
+  return {
+    alexa,
+    mqtt,
+    notifier,
+    frigate,
+    diffuser,
+    alerts,
+    thermostat,
+    network,
+    media,
+    notionTasks,
+  };
 }
 
 export function startServices(services: Services): void {

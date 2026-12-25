@@ -239,3 +239,16 @@
   font-size: 0.78rem;
   color: var(--err);
 }
+
+.stats-row.even {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.stat-rate {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.86rem;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}

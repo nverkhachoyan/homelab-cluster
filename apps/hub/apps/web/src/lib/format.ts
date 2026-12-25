@@ -24,6 +24,13 @@ export function formatSeconds(seconds: number): string {
   return seconds % 60 === 0 ? `${seconds / 60} min` : `${seconds} sec`;
 }
 
+export function formatBitrate(bitsPerSecond: number | null | undefined): string {
+  if (bitsPerSecond == null) return "—";
+  const mbps = bitsPerSecond / 1_000_000;
+  if (mbps >= 1000) return `${(mbps / 1000).toFixed(1)} Gbps`;
+  return `${mbps.toFixed(mbps < 10 ? 1 : 0)} Mbps`;
+}
+
 export function todayYmd(): string {
   return new Date().toLocaleDateString("en-CA");
 }

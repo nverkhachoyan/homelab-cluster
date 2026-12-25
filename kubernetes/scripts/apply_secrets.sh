@@ -33,6 +33,7 @@ require_env NOTION_API_TOKEN
 require_env NOTIFY_API_TOKEN
 require_env MQTT_FRIGATE_PASSWORD
 require_env MQTT_HUB_PASSWORD
+require_env UNIFI_API_KEY
 
 kubectl create namespace automation --dry-run=client -o yaml | kubectl apply -f -
 kubectl create namespace cloudflared --dry-run=client -o yaml | kubectl apply -f -
@@ -50,6 +51,7 @@ apply_secret automation automation-secrets \
   --from-file=notify_api_token=<(printf '%s' "$NOTIFY_API_TOKEN") \
   --from-file=jellyfin_api_key=<(printf '%s' "$JELLYFIN_KEY") \
   --from-file=realdebrid_api_token=<(printf '%s' "$REALDEBRID_API_TOKEN") \
-  --from-file=notion_api_token=<(printf '%s' "$NOTION_API_TOKEN")
+  --from-file=notion_api_token=<(printf '%s' "$NOTION_API_TOKEN") \
+  --from-file=unifi_api_key=<(printf '%s' "$UNIFI_API_KEY")
 
 echo "Secrets applied."
