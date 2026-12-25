@@ -7,6 +7,7 @@ import type {
   FrigateActivity,
   FrigateSnapshotSummary,
   HubStatus,
+  LightState,
   MediaStatus,
   NetworkStatus,
   NotificationLogEntry,
@@ -14,6 +15,7 @@ import type {
   NotifyMode,
   NotifyResponse,
   ScentAutomationConfig,
+  SmarthomeActionRequest,
   SolarStatus,
   TasksResponse,
   ThermostatControlRequest,
@@ -53,10 +55,12 @@ export const api = {
   getNotifications: () =>
     request<{ notifications: NotificationLogEntry[] }>("/api/notifications"),
   getAlexaDevices: () => request<AlexaDevicesResponse>("/api/alexa/devices"),
-  setSmarthomePower: (entityId: string, action: "turnOn" | "turnOff") =>
+  getLightState: (entityId: string) =>
+    request<LightState>(`/api/alexa/smarthome/${encodeURIComponent(entityId)}/light`),
+  controlSmarthome: (body: SmarthomeActionRequest) =>
     request<{ status: string }>("/api/alexa/smarthome", {
       method: "POST",
-      body: JSON.stringify({ entityId, action }),
+      body: JSON.stringify(body),
     }),
   sendNotify: (mode: NotifyMode, message: string, urgent: boolean, device?: string) =>
     request<NotifyResponse>(`/${mode}`, {

@@ -9,6 +9,7 @@ import "./styles/controls.css";
 import "./styles/cards.css";
 import "./styles/tasks.css";
 import "./styles/climate.css";
+import "./styles/smarthome.css";
 import "./styles/frigate.css";
 
 createRoot(document.getElementById("root")!).render(

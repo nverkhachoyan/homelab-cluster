@@ -1,16 +1,50 @@
 import AlexaRemote from "alexa-remote2";
 import type {
   AlexaDevice,
+  LightState,
   NotifyMode,
+  SmarthomeActionRequest,
   SmarthomeEntity,
 } from "@hub/shared";
 import type { Config } from "./config.js";
 import { readJsonFile, writeJsonFile } from "./json-file.js";
+import { parseLightState, readLightFeatures, toAlexaParameters } from "./lights.js";
 
 export type AlexaState = "initializing" | "waiting_proxy" | "ready" | "error";
 
 const ENTITY_CACHE_TTL_MS = 5 * 60_000;
 const CONTROLLABLE_PROVIDERS = new Set(["LIGHT", "SMARTPLUG", "SWITCH"]);
+
+interface SmarthomeFailure {
+  code?: string;
+  message?: string | null;
+}
+
+interface SmarthomeResponse {
+  errors?: SmarthomeFailure[];
+  deviceStates?: Array<{ capabilityStates?: string[] }>;
+}
+
+function describeFailure({ code, message }: SmarthomeFailure): string {
+  if (code === "ENDPOINT_UNREACHABLE") return "Alexa can't reach this device";
+  return message || code || "Smarthome action failed";
+}
+
+function smarthomeResult(
+  send: (callback: (err?: Error | null, data?: unknown) => void) => void,
+): Promise<SmarthomeResponse> {
+  return new Promise((resolve, reject) => {
+    send((err, data) => {
+      if (err) return reject(err);
+      const response = (data ?? {}) as SmarthomeResponse;
+      const failure = response.errors?.[0];
+      if (failure) {
+        return reject(new Error(describeFailure(failure)));
+      }
+      resolve(response);
+    });
+  });
+}
 
 export class AlexaService {
   private alexa = new AlexaRemote();
@@ -138,6 +172,7 @@ export class AlexaService {
                 description: e.description ?? "",
                 provider,
                 controllable: Boolean(provider && CONTROLLABLE_PROVIDERS.has(provider)),
+                light: provider === "LIGHT" ? readLightFeatures(e.supportedOperations) : undefined,
               };
             }),
         );
@@ -145,21 +180,28 @@ export class AlexaService {
     });
   }
 
-  async setSmarthomePower(entityId: string, action: "turnOn" | "turnOff"): Promise<void> {
-    if (this.state !== "ready") {
-      throw new Error(`Alexa not ready (state=${this.state})`);
-    }
-    await new Promise<void>((resolve, reject) => {
-      this.alexa.executeSmarthomeDeviceAction(entityId, { action }, "APPLIANCE", (err, res) => {
-        if (err) return reject(err);
-        const parsed = res as { errors?: Array<{ code?: string; message?: string }> } | undefined;
-        if (parsed?.errors && parsed.errors.length > 0) {
-          const first = parsed.errors[0];
-          return reject(new Error(first.message || first.code || "Smarthome action failed"));
-        }
-        resolve();
-      });
-    });
+  private requireReady(): void {
+    if (this.state !== "ready") throw new Error(`Alexa not ready (state=${this.state})`);
+  }
+
+  async controlSmarthome(request: SmarthomeActionRequest): Promise<void> {
+    this.requireReady();
+    await smarthomeResult((callback) =>
+      this.alexa.executeSmarthomeDeviceAction(
+        request.entityId,
+        toAlexaParameters(request),
+        "APPLIANCE",
+        callback,
+      ),
+    );
+  }
+
+  async getLightState(entityId: string): Promise<LightState> {
+    this.requireReady();
+    const { deviceStates } = await smarthomeResult((callback) =>
+      this.alexa.querySmarthomeDevices(entityId, "ENTITY", callback),
+    );
+    return parseLightState(deviceStates?.[0]?.capabilityStates ?? []);
   }
 
   async notify(mode: NotifyMode, message: string, deviceName?: string): Promise<void> {

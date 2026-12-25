@@ -2,7 +2,6 @@ import { Hono } from "hono";
 import type {
   CreateTaskRequest,
   HubStatus,
-  SmarthomeActionRequest,
   SmarthomeEntity,
   UpdateTaskRequest,
 } from "@hub/shared";
@@ -10,6 +9,7 @@ import type { Config } from "../config.js";
 import { errorMessage } from "../errors.js";
 import { isInQuietHours } from "../quiet-hours.js";
 import type { Services } from "../services.js";
+import { ValidationError, parseSmarthomeAction } from "../validation.js";
 
 export function createApiRoutes(
   config: Config,
@@ -68,15 +68,18 @@ export function createApiRoutes(
   });
 
   app.post("/alexa/smarthome", async (c) => {
-    const body = (await c.req.json().catch(() => null)) as Partial<SmarthomeActionRequest> | null;
-    const entityId = String(body?.entityId ?? "").trim();
-    const action = body?.action;
-    if (!entityId || (action !== "turnOn" && action !== "turnOff")) {
-      return c.json({ error: "entityId and action ('turnOn' | 'turnOff') are required" }, 400);
-    }
     try {
-      await alexa.setSmarthomePower(entityId, action);
-      return c.json({ status: "ok", entityId, action });
+      const request = parseSmarthomeAction(await c.req.json().catch(() => null));
+      await alexa.controlSmarthome(request);
+      return c.json({ status: "ok" });
+    } catch (err) {
+      return c.json({ error: errorMessage(err) }, err instanceof ValidationError ? 400 : 502);
+    }
+  });
+
+  app.get("/alexa/smarthome/:entityId/light", async (c) => {
+    try {
+      return c.json(await alexa.getLightState(c.req.param("entityId")));
     } catch (err) {
       return c.json({ error: errorMessage(err) }, 502);
     }
