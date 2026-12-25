@@ -1,4 +1,11 @@
+import { createRequire } from "node:module";
 import { createBluetooth, type Adapter, type Bluetooth } from "node-ble";
+
+const require = createRequire(import.meta.url);
+const buildTypedValue = require("node-ble/src/buildTypedValue") as (
+  type: string,
+  value: unknown,
+) => unknown;
 
 // Reverse-engineered from Aroma360 A360 Diffuser (com.aroma360.kube) GranwinAgent / ScentBLE:
 // Local unencrypted BLE TLV service (manufacturer 0x460c).
@@ -166,11 +173,40 @@ export class VangoghBleClient {
 
   private async sendAndRead(payload: Buffer, expectNotify = true): Promise<VangoghState> {
     const adapter = await this.ensureAdapter();
-    if (!(await adapter.isDiscovering())) {
-      await adapter.startDiscovery().catch(() => {});
+    // Always register our own D-Bus client LE discovery session (another desktop app may
+    // already have Discovering=true without Transport=le, which causes adapter.startDiscovery
+    // to throw "Discovery already in progress" before setting our filter).
+    const helper = (adapter as unknown as {
+      helper?: { callMethod: (method: string, ...args: unknown[]) => Promise<unknown> };
+    }).helper;
+    let startedOurScan = false;
+    try {
+      if (helper) {
+        await helper.callMethod("SetDiscoveryFilter", {
+          Transport: buildTypedValue("string", "le"),
+        });
+        await helper.callMethod("StartDiscovery");
+        startedOurScan = true;
+      } else if (!(await adapter.isDiscovering())) {
+        await adapter.startDiscovery().catch(() => {});
+        startedOurScan = true;
+      }
+    } catch {
+      // Proceed to waitDevice even if another discovery is active
     }
-    const device = await adapter.waitDevice(this.mac, 12_000);
-    await adapter.stopDiscovery().catch(() => {});
+
+    let device: Awaited<ReturnType<Adapter["waitDevice"]>>;
+    try {
+      device = await adapter.waitDevice(this.mac, 12_000);
+    } finally {
+      if (startedOurScan) {
+        if (helper) {
+          await helper.callMethod("StopDiscovery").catch(() => {});
+        } else {
+          await adapter.stopDiscovery().catch(() => {});
+        }
+      }
+    }
     await sleep(250);
 
     let notifyChar: Awaited<ReturnType<Awaited<ReturnType<Awaited<ReturnType<typeof device.gatt>>["getPrimaryService"]>>["getCharacteristic"]>> | undefined;

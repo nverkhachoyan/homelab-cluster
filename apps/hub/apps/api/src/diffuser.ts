@@ -51,6 +51,7 @@ export class DiffuserService {
           ...parsed,
           mac: parsed.mac ?? this.diffuser.mac,
           name: parsed.name ?? this.diffuser.name,
+          error: parsed.error,
         };
       } catch (err) {
         console.warn("[diffuser] invalid state JSON from MQTT:", err);
