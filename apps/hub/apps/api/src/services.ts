@@ -10,6 +10,7 @@ import { NetworkService } from "./network.js";
 import { Notifier } from "./notifier.js";
 import { NotionTasksService } from "./notion.js";
 import { SolarService } from "./solar.js";
+import { ThermostatHistory } from "./thermostat-history.js";
 import { ThermostatService } from "./thermostat.js";
 
 export type Services = ReturnType<typeof createServices>;
@@ -23,7 +24,10 @@ export function createServices(config: Config) {
   const backups = new BackupService(config);
   const solar = new SolarService(config);
   const alerts = new AlertService(config, diffuser, backups, notifier);
-  const thermostat = new ThermostatService(config);
+  const thermostat = new ThermostatService(
+    config,
+    new ThermostatHistory(config.thermostatHistoryFile),
+  );
   const network = new NetworkService(config);
   const media = new MediaService(config);
   const notionTasks = new NotionTasksService(config);

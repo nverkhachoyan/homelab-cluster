@@ -27,6 +27,7 @@ export interface Config {
   thermostatPort: number;
   thermostatDeviceId: string;
   thermostatPairingFile: string;
+  thermostatHistoryFile: string;
   scentAutomationFile: string;
   diffuserMac: string;
   alertStateFile: string;
@@ -77,6 +78,7 @@ export function loadConfig(): Config {
     thermostatPort: Number(process.env.THERMOSTAT_PORT ?? "80"),
     thermostatDeviceId: (process.env.THERMOSTAT_DEVICE_ID ?? "").trim(),
     thermostatPairingFile: process.env.THERMOSTAT_PAIRING_FILE ?? "/data/homekit-thermostat.json",
+    thermostatHistoryFile: process.env.THERMOSTAT_HISTORY_FILE ?? "/data/thermostat-history.json",
     scentAutomationFile: process.env.SCENT_AUTOMATION_FILE ?? "/data/scent-automation.json",
     diffuserMac: (process.env.DIFFUSER_MAC ?? "E0:24:01:B3:70:12").trim().toUpperCase(),
     alertStateFile: process.env.ALERT_STATE_FILE ?? "/data/alerts.json",

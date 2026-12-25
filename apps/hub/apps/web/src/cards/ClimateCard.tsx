@@ -5,6 +5,7 @@ import { Card } from "../components/Card";
 import type { Polled } from "../hooks/usePolling";
 import { DiffuserPanel } from "./climate/DiffuserPanel";
 import { ScentAutomationPanel } from "./climate/ScentAutomationPanel";
+import { ThermostatHistory } from "./climate/ThermostatHistory";
 import { ThermostatPanel } from "./climate/ThermostatPanel";
 
 interface ClimateCardProps {
@@ -46,6 +47,7 @@ export function ClimateCard({ climate, quietHours, isLowOnOil }: ClimateCardProp
       {data ? (
         <>
           <ThermostatPanel climate={climate} thermostat={data.thermostat} />
+          {data.thermostat.configured && <ThermostatHistory />}
           <div className="subsection">
             <DiffuserPanel climate={climate} data={data} isLowOnOil={isLowOnOil} />
             <ScentAutomationPanel

@@ -1,8 +1,14 @@
 import { Hono } from "hono";
-import type { ClimateStatus, ScentAutomationConfig } from "@hub/shared";
+import type {
+  ClimateStatus,
+  ScentAutomationConfig,
+  ThermostatHistoryResponse,
+} from "@hub/shared";
 import { errorMessage } from "../errors.js";
 import type { Services } from "../services.js";
 import { ValidationError, parseDiffuserCommand, parseThermostatRequest } from "../validation.js";
+
+const HISTORY_LIMIT = 100;
 
 export function createClimateRoutes({
   thermostat,
@@ -20,6 +26,11 @@ export function createClimateRoutes({
       diffuser: diffuser.getStatus(),
       automation: diffuser.getAutomation(),
     };
+    return c.json(data);
+  });
+
+  app.get("/thermostat/history", (c) => {
+    const data: ThermostatHistoryResponse = { events: thermostat.getHistory(HISTORY_LIMIT) };
     return c.json(data);
   });
 

@@ -24,6 +24,17 @@ export function formatSeconds(seconds: number): string {
   return seconds % 60 === 0 ? `${seconds / 60} min` : `${seconds} sec`;
 }
 
+export function formatRunTime(seconds: number): string {
+  return seconds < 60 ? `${seconds}s` : formatUptime(seconds);
+}
+
+export function formatWhen(iso: string): string {
+  const date = new Date(iso);
+  const time = date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  if (date.toDateString() === new Date().toDateString()) return time;
+  return `${date.toLocaleDateString([], { month: "short", day: "numeric" })}, ${time}`;
+}
+
 export function formatBitrate(bitsPerSecond: number | null | undefined): string {
   if (bitsPerSecond == null) return "—";
   const mbps = bitsPerSecond / 1_000_000;

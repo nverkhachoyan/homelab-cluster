@@ -4,9 +4,11 @@ import type {
   HvacAction,
   HvacMode,
   ThermostatControlRequest,
+  ThermostatEvent,
   ThermostatStatus,
 } from "@hub/shared";
 import type { Config } from "./config.js";
+import type { ThermostatHistory } from "./thermostat-history.js";
 
 const require = createRequire(import.meta.url);
 
@@ -58,6 +60,10 @@ function fToC(f: number): number {
   return Math.round(celsius / HOMEKIT_STEP_C) * HOMEKIT_STEP_C;
 }
 
+function clampTarget(f: number): number {
+  return Math.max(50, Math.min(90, f));
+}
+
 export class ThermostatService {
   private client?: HapHttpClient;
   private pairingData?: Record<string, unknown>;
@@ -67,7 +73,10 @@ export class ThermostatService {
   private status: ThermostatStatus;
   private hasBaseline = false;
 
-  constructor(private readonly config: Config) {
+  constructor(
+    private readonly config: Config,
+    private readonly history: ThermostatHistory,
+  ) {
     this.status = {
       configured: Boolean(config.thermostatHost && config.thermostatDeviceId),
       online: false,
@@ -86,6 +95,10 @@ export class ThermostatService {
 
   getStatus(): ThermostatStatus {
     return { ...this.status };
+  }
+
+  getHistory(limit: number): ThermostatEvent[] {
+    return this.history.list(limit);
   }
 
   start(): void {
@@ -212,7 +225,7 @@ export class ThermostatService {
   }
 
   private applyCharacteristics(chars: HapCharacteristic[]): void {
-    const prevAction = this.status.action;
+    const previous = this.getStatus();
     for (const c of chars) {
       if (c.iid === IID_CURRENT_STATE && typeof c.value === "number") {
         this.status.action = HVAC_ACTIONS[c.value] ?? "idle";
@@ -230,13 +243,13 @@ export class ThermostatService {
 
     const isFirstReading = !this.hasBaseline;
     this.hasBaseline = true;
+    if (!isFirstReading) this.history.record(previous, this.status);
     if (
       !isFirstReading &&
-      prevAction === "idle" &&
+      previous.action === "idle" &&
       (this.status.action === "heating" || this.status.action === "cooling")
     ) {
       const nextAction = this.status.action;
-      console.log(`[thermostat] HVAC transitioned idle -> ${nextAction}`);
       for (const fn of this.hvacListeners) {
         try {
           fn(nextAction);
@@ -256,14 +269,18 @@ export class ThermostatService {
       payload[`1.${IID_TARGET_STATE}`] = HVAC_MODES.indexOf(req.mode);
     }
     if (req.targetTempF !== undefined) {
-      const clampedF = Math.max(50, Math.min(90, req.targetTempF));
-      payload[`1.${IID_TARGET_TEMP}`] = fToC(clampedF);
+      payload[`1.${IID_TARGET_TEMP}`] = fToC(clampTarget(req.targetTempF));
     }
     if (Object.keys(payload).length === 0) {
       return this.getStatus();
     }
 
     const client = this.client ?? this.createClient();
+    this.history.noteHubRequest({
+      mode: req.mode,
+      targetTempF:
+        req.targetTempF === undefined ? undefined : cToF(fToC(clampTarget(req.targetTempF))),
+    });
     await client.setCharacteristics(payload);
     const res = await client.getCharacteristics(CHAR_IDS);
     this.applyCharacteristics(res.characteristics);

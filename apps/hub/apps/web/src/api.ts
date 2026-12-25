@@ -17,6 +17,7 @@ import type {
   SolarStatus,
   TasksResponse,
   ThermostatControlRequest,
+  ThermostatHistoryResponse,
   ThermostatStatus,
   UpdateTaskRequest,
 } from "@hub/shared";
@@ -79,6 +80,7 @@ export const api = {
       method: "POST",
       body: JSON.stringify(body),
     }),
+  getThermostatHistory: () => request<ThermostatHistoryResponse>("/api/thermostat/history"),
   controlDiffuser: (action: DiffuserAction, durationSeconds?: number) =>
     request<{ status: string; id: string }>("/api/diffuser", {
       method: "POST",

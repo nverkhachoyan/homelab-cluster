@@ -31,6 +31,7 @@ Real-Debrid-only streaming pipeline—no local torrenting or NFS:
   - Uses `alexa-remote2` with a persisted cookie (`/data/alexa-auth.json`) for Echo TTS/announcements and Alexa-paired smarthome discovery.
   - Subscribes to `frigate/events` on Mosquitto to announce front doorbell rings on the Echo, and keeps the latest `frigate/+/+/snapshot` images in memory for the dashboard.
   - Controls the Honeywell thermostat over HomeKit and sends the attic diffuser a scent burst when heating or cooling starts. The cooldown starts only after the bridge confirms the burst.
+  - Records every thermostat mode, target and on/off change, and whether the hub requested it, in `/data/thermostat-history.json`.
   - Reads internet, traffic and device-count stats from the Dream Router's local API (`UNIFI_API_KEY`); it never changes router settings.
   - Reads the SunPower PVS6 solar monitor every 5 minutes and keeps daily totals plus 3 days of samples in `/data/solar-history.json`. The PVS6 address is a DHCP lease, so it needs a fixed IP in UniFi.
   - Shows backup status with a token that can only list backups, and warns when a VM has had no backup for 36 hours.
