@@ -8,27 +8,20 @@ import type {
 } from "@hub/shared";
 import type { Config } from "./config.js";
 import { readJsonFile, writeJsonFile } from "./json-file.js";
-import { parseLightState, readLightFeatures, toAlexaParameters } from "./lights.js";
+import {
+  applyLightSetting,
+  findFailure,
+  parseLightState,
+  readLightFeatures,
+  toAlexaParameters,
+  type SmarthomeResponse,
+} from "./lights.js";
 
 export type AlexaState = "initializing" | "waiting_proxy" | "ready" | "error";
 
 const ENTITY_CACHE_TTL_MS = 5 * 60_000;
+const LIGHT_CACHE_TTL_MS = 60_000;
 const CONTROLLABLE_PROVIDERS = new Set(["LIGHT", "SMARTPLUG", "SWITCH"]);
-
-interface SmarthomeFailure {
-  code?: string;
-  message?: string | null;
-}
-
-interface SmarthomeResponse {
-  errors?: SmarthomeFailure[];
-  deviceStates?: Array<{ capabilityStates?: string[] }>;
-}
-
-function describeFailure({ code, message }: SmarthomeFailure): string {
-  if (code === "ENDPOINT_UNREACHABLE") return "Alexa can't reach this device";
-  return message || code || "Smarthome action failed";
-}
 
 function smarthomeResult(
   send: (callback: (err?: Error | null, data?: unknown) => void) => void,
@@ -37,10 +30,8 @@ function smarthomeResult(
     send((err, data) => {
       if (err) return reject(err);
       const response = (data ?? {}) as SmarthomeResponse;
-      const failure = response.errors?.[0];
-      if (failure) {
-        return reject(new Error(describeFailure(failure)));
-      }
+      const failure = findFailure(response);
+      if (failure) return reject(new Error(failure));
       resolve(response);
     });
   });
@@ -51,6 +42,7 @@ export class AlexaService {
   private state: AlexaState = "initializing";
   private lastError?: string;
   private entityCache?: { fetchedAt: number; entities: SmarthomeEntity[] };
+  private lightCache = new Map<string, { fetchedAt: number; state: LightState }>();
   private readonly config: Config;
 
   constructor(config: Config) {
@@ -184,7 +176,7 @@ export class AlexaService {
     if (this.state !== "ready") throw new Error(`Alexa not ready (state=${this.state})`);
   }
 
-  async controlSmarthome(request: SmarthomeActionRequest): Promise<void> {
+  async controlSmarthome(request: SmarthomeActionRequest): Promise<LightState | undefined> {
     this.requireReady();
     await smarthomeResult((callback) =>
       this.alexa.executeSmarthomeDeviceAction(
@@ -194,9 +186,14 @@ export class AlexaService {
         callback,
       ),
     );
+    const state = applyLightSetting(this.lightCache.get(request.entityId)?.state, request);
+    if (state) this.lightCache.set(request.entityId, { fetchedAt: Date.now(), state });
+    return state;
   }
 
   async getLightState(entityId: string): Promise<LightState> {
+    const cached = this.lightCache.get(entityId);
+    if (cached && Date.now() - cached.fetchedAt < LIGHT_CACHE_TTL_MS) return cached.state;
     this.requireReady();
     const { deviceStates } = await smarthomeResult((callback) =>
       this.alexa.querySmarthomeDevices(entityId, "ENTITY", callback),
@@ -205,6 +202,7 @@ export class AlexaService {
     if (Object.values(state).every((value) => value === null)) {
       throw new Error("The light did not report its settings");
     }
+    this.lightCache.set(entityId, { fetchedAt: Date.now(), state });
     return state;
   }
 

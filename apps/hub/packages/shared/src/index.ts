@@ -81,6 +81,10 @@ export type SmarthomeActionRequest = { entityId: string } & (
   | LightSetting
 );
 
+export interface SmarthomeActionResponse {
+  light?: LightState;
+}
+
 export interface FrigateEventSummary {
   id: string;
   type: string;

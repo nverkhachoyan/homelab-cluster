@@ -16,6 +16,7 @@ import type {
   NotifyResponse,
   ScentAutomationConfig,
   SmarthomeActionRequest,
+  SmarthomeActionResponse,
   SolarStatus,
   TasksResponse,
   ThermostatControlRequest,
@@ -58,7 +59,7 @@ export const api = {
   getLightState: (entityId: string) =>
     request<LightState>(`/api/alexa/smarthome/${encodeURIComponent(entityId)}/light`),
   controlSmarthome: (body: SmarthomeActionRequest) =>
-    request<{ status: string }>("/api/alexa/smarthome", {
+    request<SmarthomeActionResponse>("/api/alexa/smarthome", {
       method: "POST",
       body: JSON.stringify(body),
     }),

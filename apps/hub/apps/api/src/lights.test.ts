@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { parseLightState, readLightFeatures, toAlexaParameters } from "./lights.js";
+import {
+  applyLightSetting,
+  findFailure,
+  parseLightState,
+  readLightFeatures,
+  toAlexaParameters,
+} from "./lights.js";
 
 const state = (namespace: string, name: string, value: unknown) =>
   JSON.stringify({ namespace: `Alexa.${namespace}`, name, value });
@@ -44,4 +50,23 @@ test("uses Alexa's parameter names", () => {
     toAlexaParameters({ entityId: "a", action: "setColorTemperature", white: "warm_white" }),
     { action: "setColorTemperature", colorTemperatureName: "warm_white" },
   );
+});
+
+test("reports rate limiting and unreachable devices as failures", () => {
+  assert.match(
+    findFailure({ message: "Too many requests. Try again in some time." }) ?? "",
+    /limiting requests/,
+  );
+  assert.match(findFailure({ errors: [{ code: "ENDPOINT_UNREACHABLE" }] }) ?? "", /can't reach/);
+  assert.equal(findFailure({ errors: [], deviceStates: [] }), undefined);
+});
+
+test("tracks settings after a change", () => {
+  const before = { brightness: 25, color: "yellow", white: null } as const;
+  assert.deepEqual(
+    applyLightSetting(before, { entityId: "a", action: "setColorTemperature", white: "white" }),
+    { brightness: 25, color: null, white: "white" },
+  );
+  assert.equal(applyLightSetting(before, { entityId: "a", action: "turnOff" }), before);
+  assert.equal(applyLightSetting(undefined, { entityId: "a", action: "turnOn" }), undefined);
 });

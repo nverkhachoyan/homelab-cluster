@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type {
   CreateTaskRequest,
   HubStatus,
+  SmarthomeActionResponse,
   SmarthomeEntity,
   UpdateTaskRequest,
 } from "@hub/shared";
@@ -70,8 +71,8 @@ export function createApiRoutes(
   app.post("/alexa/smarthome", async (c) => {
     try {
       const request = parseSmarthomeAction(await c.req.json().catch(() => null));
-      await alexa.controlSmarthome(request);
-      return c.json({ status: "ok" });
+      const data: SmarthomeActionResponse = { light: await alexa.controlSmarthome(request) };
+      return c.json(data);
     } catch (err) {
       return c.json({ error: errorMessage(err) }, err instanceof ValidationError ? 400 : 502);
     }

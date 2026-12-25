@@ -2,7 +2,6 @@ import type {
   LightColor,
   LightFeatures,
   LightSetting,
-  LightState,
   LightWhite,
   SmarthomeEntity,
 } from "@hub/shared";
@@ -11,7 +10,7 @@ import { api } from "../../api";
 import { useAction } from "../../hooks/useAction";
 import { usePolling } from "../../hooks/usePolling";
 
-const REFRESH_MS = 30_000;
+const REFRESH_MS = 5 * 60_000;
 
 const WHITES: Array<{ value: LightWhite; label: string; css: string }> = [
   { value: "warm_white", label: "Warm white", css: "#ffb46b" },
@@ -110,10 +109,10 @@ export function LightControls({ entity, features }: LightControlsProps) {
   const fetchState = useCallback(() => api.getLightState(entity.id), [entity.id]);
   const { data, error, setData } = usePolling(fetchState, REFRESH_MS);
 
-  const apply = (setting: LightSetting, change: Partial<LightState>, label: string) =>
+  const apply = (setting: LightSetting, label: string) =>
     run(async () => {
-      await api.controlSmarthome({ entityId: entity.id, ...setting });
-      setData((prev) => ({ brightness: null, color: null, white: null, ...prev, ...change }));
+      const { light } = await api.controlSmarthome({ entityId: entity.id, ...setting });
+      if (light) setData(light);
       return `${entity.name} set to ${label}`;
     }, `Failed controlling ${entity.name}`);
 
@@ -124,7 +123,7 @@ export function LightControls({ entity, features }: LightControlsProps) {
           value={data?.brightness ?? null}
           disabled={busy}
           onCommit={(brightness) =>
-            apply({ action: "setBrightness", brightness }, { brightness }, `${brightness}%`)
+            apply({ action: "setBrightness", brightness }, `${brightness}%`)
           }
         />
       )}
@@ -135,11 +134,7 @@ export function LightControls({ entity, features }: LightControlsProps) {
           active={data?.white}
           disabled={busy}
           onPick={({ value, label }) =>
-            void apply(
-              { action: "setColorTemperature", white: value },
-              { white: value, color: null },
-              label.toLowerCase(),
-            )
+            void apply({ action: "setColorTemperature", white: value }, label.toLowerCase())
           }
         />
       )}
@@ -150,11 +145,7 @@ export function LightControls({ entity, features }: LightControlsProps) {
           active={data?.color}
           disabled={busy}
           onPick={({ value, label }) =>
-            void apply(
-              { action: "setColor", color: value },
-              { color: value, white: null },
-              label.toLowerCase(),
-            )
+            void apply({ action: "setColor", color: value }, label.toLowerCase())
           }
         />
       )}

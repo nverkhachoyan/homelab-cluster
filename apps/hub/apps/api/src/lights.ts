@@ -26,6 +26,24 @@ const WHITE_KELVIN: Record<LightWhite, number> = {
   cool_white: 7000,
 };
 
+export interface SmarthomeResponse {
+  message?: string;
+  errors?: Array<{ code?: string; message?: string | null }>;
+  deviceStates?: Array<{ capabilityStates?: string[] }>;
+}
+
+export function findFailure({ message, errors }: SmarthomeResponse): string | undefined {
+  if (message) {
+    return message.startsWith("Too many requests")
+      ? "Alexa is limiting requests, try again in a minute"
+      : message;
+  }
+  const error = errors?.[0];
+  if (!error) return undefined;
+  if (error.code === "ENDPOINT_UNREACHABLE") return "Alexa can't reach this device";
+  return error.message || error.code || "Smarthome action failed";
+}
+
 export const LIGHT_WHITES = Object.keys(WHITE_KELVIN) as LightWhite[];
 
 interface CapabilityState {
@@ -67,6 +85,23 @@ export function parseLightState(capabilityStates: string[]): LightState {
         : (LIGHT_COLORS.find((color) => color === colorName) ?? null),
     white: typeof kelvin === "number" ? nearestWhite(kelvin) : null,
   };
+}
+
+export function applyLightSetting(
+  state: LightState | undefined,
+  request: SmarthomeActionRequest,
+): LightState | undefined {
+  const current = state ?? { brightness: null, color: null, white: null };
+  switch (request.action) {
+    case "setBrightness":
+      return { ...current, brightness: request.brightness };
+    case "setColor":
+      return { ...current, color: request.color, white: null };
+    case "setColorTemperature":
+      return { ...current, color: null, white: request.white };
+    default:
+      return state;
+  }
 }
 
 export function toAlexaParameters(request: SmarthomeActionRequest): Record<string, unknown> {
