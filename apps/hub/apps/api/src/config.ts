@@ -29,6 +29,7 @@ export interface Config {
   thermostatPairingFile: string;
   scentAutomationFile: string;
   diffuserMac: string;
+  alertStateFile: string;
 }
 
 function requiredEnv(name: string): string {
@@ -71,5 +72,6 @@ export function loadConfig(): Config {
     thermostatPairingFile: process.env.THERMOSTAT_PAIRING_FILE ?? "/data/homekit-thermostat.json",
     scentAutomationFile: process.env.SCENT_AUTOMATION_FILE ?? "/data/scent-automation.json",
     diffuserMac: (process.env.DIFFUSER_MAC ?? "E0:24:01:B3:70:12").trim().toUpperCase(),
+    alertStateFile: process.env.ALERT_STATE_FILE ?? "/data/alerts.json",
   };
 }

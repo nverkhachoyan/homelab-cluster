@@ -82,14 +82,27 @@ function parseTask(page: NotionPage): NotionTask {
   };
 }
 
+function dailyFocusFilter(today: string): Record<string, unknown> {
+  return {
+    and: [
+      { property: "Status", status: { does_not_equal: "Done" } },
+      { property: "Blocked", checkbox: { equals: false } },
+      {
+        or: [
+          { property: "Planned day", date: { equals: today } },
+          { property: "Due date", date: { on_or_before: today } },
+        ],
+      },
+    ],
+  };
+}
+
 function sortTasks(tasks: NotionTask[]): NotionTask[] {
   return [...tasks].sort((a, b) => {
-    // Open tasks before Done
     const aDone = a.status === "Done" ? 1 : 0;
     const bDone = b.status === "Done" ? 1 : 0;
     if (aDone !== bDone) return aDone - bDone;
 
-    // Daily Focus sort: Priority -> Planned day -> Due date
     const aPrio = a.priority ? (PRIORITY_RANK[a.priority] ?? 3) : 3;
     const bPrio = b.priority ? (PRIORITY_RANK[b.priority] ?? 3) : 3;
     if (aPrio !== bPrio) return aPrio - bPrio;
@@ -140,20 +153,7 @@ export class NotionTasksService {
 
     const body: Record<string, unknown> = { page_size: 50 };
     if (view === "daily") {
-      // Exact mirror of Notion's "Daily Focus" view:
-      // Status != Done AND Blocked != true AND (Planned day = today OR Due date <= today)
-      body.filter = {
-        and: [
-          { property: "Status", status: { does_not_equal: "Done" } },
-          { property: "Blocked", checkbox: { equals: false } },
-          {
-            or: [
-              { property: "Planned day", date: { equals: today } },
-              { property: "Due date", date: { on_or_before: today } },
-            ],
-          },
-        ],
-      };
+      body.filter = dailyFocusFilter(today);
     } else if (!includeDone) {
       body.filter = {
         property: "Status",
@@ -239,7 +239,7 @@ export class NotionTasksService {
       properties["Priority"] = req.priority ? { select: { name: req.priority } } : { select: null };
     }
 
-    const page = await this.notionFetch<NotionPage>(`/v1/pages/${pageId}`, "PATCH", {
+    const page = await this.notionFetch<NotionPage>(`/v1/pages/${encodeURIComponent(pageId)}`, "PATCH", {
       properties,
     });
     this.invalidateCache();

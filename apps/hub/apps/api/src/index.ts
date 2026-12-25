@@ -3,46 +3,24 @@ import path from "node:path";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
-import { AlexaService } from "./alexa.js";
 import { createAuthenticator } from "./auth.js";
 import { loadConfig } from "./config.js";
-import { DiffuserService } from "./diffuser.js";
-import { MediaService } from "./media.js";
-import { MqttBridge } from "./mqtt.js";
-import { NotionTasksService } from "./notion.js";
 import { createApiRoutes } from "./routes/api.js";
+import { createClimateRoutes } from "./routes/climate.js";
+import { createMcpRoutes } from "./routes/mcp.js";
 import { createNotifyRoutes } from "./routes/notify.js";
-import { ThermostatService } from "./thermostat.js";
+import { createServices, startServices, stopServices } from "./services.js";
 
 const config = loadConfig();
-const startedAtMs = Date.now();
-
-const alexa = new AlexaService(config);
-const mqttBridge = new MqttBridge(config, alexa);
-const media = new MediaService(config);
-const notionTasks = new NotionTasksService(config);
-const thermostat = new ThermostatService(config);
-const diffuser = new DiffuserService(config, mqttBridge);
+const services = createServices(config);
 const authenticate = createAuthenticator(config);
-
-thermostat.onHvacActivated((action) => {
-  diffuser.handleHvacActivated(action);
-});
-
-alexa.start();
-mqttBridge.start();
-diffuser.start();
-thermostat.start();
+const startedAtMs = Date.now();
 
 const app = new Hono<{ Variables: { userEmail?: string } }>();
 
 app.get("/healthz", (c) => c.json({ status: "ok" }));
 
-// Require either Bearer NOTIFY_API_TOKEN or a verified Cloudflare Access JWT.
 app.use("*", async (c, next) => {
-  if (c.req.path === "/healthz") {
-    return next();
-  }
   const auth = await authenticate(c.req.raw.headers);
   if (!auth.ok) {
     console.warn(`[http] rejected unauthenticated ${c.req.method} ${c.req.path}`);
@@ -54,23 +32,20 @@ app.use("*", async (c, next) => {
   return next();
 });
 
-app.route("/", createNotifyRoutes(config, alexa, notionTasks));
-app.route(
-  "/api",
-  createApiRoutes(config, alexa, mqttBridge, media, notionTasks, thermostat, diffuser, startedAtMs),
-);
+app.route("/", createNotifyRoutes(services.notifier));
+app.route("/", createMcpRoutes(config, services));
+app.route("/api", createApiRoutes(config, services, startedAtMs));
+app.route("/api", createClimateRoutes(services));
 
-// Serve the compiled React web app when present (built into ./public in Docker).
 const publicRoot = path.resolve(config.publicDir);
 const indexHtmlPath = path.join(publicRoot, "index.html");
 if (fs.existsSync(indexHtmlPath)) {
   const relRoot = path.relative(process.cwd(), publicRoot) || ".";
   app.use("/*", serveStatic({ root: relRoot }));
-  app.get("*", (c) => {
-    const html = fs.readFileSync(indexHtmlPath, "utf8");
-    return c.html(html);
-  });
+  app.get("*", (c) => c.html(fs.readFileSync(indexHtmlPath, "utf8")));
 }
+
+startServices(services);
 
 const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
   console.log(
@@ -80,9 +55,7 @@ const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
 
 function shutdown(signal: string) {
   console.log(`[hub] received ${signal}, shutting down`);
-  thermostat.stop();
-  mqttBridge.stop();
-  alexa.stop();
+  stopServices(services);
   server.close(() => process.exit(0));
 }
 

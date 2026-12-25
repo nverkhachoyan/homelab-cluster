@@ -1,24 +1,22 @@
-import fs from "node:fs";
-import path from "node:path";
 import AlexaRemote from "alexa-remote2";
 import type {
   AlexaDevice,
-  NotificationLogEntry,
   NotifyMode,
   SmarthomeEntity,
 } from "@hub/shared";
 import type { Config } from "./config.js";
+import { readJsonFile, writeJsonFile } from "./json-file.js";
 
 export type AlexaState = "initializing" | "waiting_proxy" | "ready" | "error";
 
-const MAX_NOTIFICATION_LOG = 30;
+const ENTITY_CACHE_TTL_MS = 5 * 60_000;
 const CONTROLLABLE_PROVIDERS = new Set(["LIGHT", "SMARTPLUG", "SWITCH"]);
 
 export class AlexaService {
   private alexa = new AlexaRemote();
   private state: AlexaState = "initializing";
   private lastError?: string;
-  private notificationLog: NotificationLogEntry[] = [];
+  private entityCache?: { fetchedAt: number; entities: SmarthomeEntity[] };
   private readonly config: Config;
 
   constructor(config: Config) {
@@ -32,21 +30,6 @@ export class AlexaService {
       defaultDevice: this.config.alexaDevice,
       lastError: this.lastError,
     };
-  }
-
-  getNotificationLog(): NotificationLogEntry[] {
-    return [...this.notificationLog];
-  }
-
-  recordNotification(entry: Omit<NotificationLogEntry, "id" | "timestamp">): void {
-    this.notificationLog.unshift({
-      ...entry,
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      timestamp: new Date().toISOString(),
-    });
-    if (this.notificationLog.length > MAX_NOTIFICATION_LOG) {
-      this.notificationLog.length = MAX_NOTIFICATION_LOG;
-    }
   }
 
   start(): void {
@@ -110,8 +93,8 @@ export class AlexaService {
   stop(): void {
     try {
       this.alexa.stop();
-    } catch {
-      // ignore shutdown errors
+    } catch (err) {
+      console.warn("[alexa] stop failed:", err);
     }
   }
 
@@ -131,6 +114,15 @@ export class AlexaService {
     if (this.state !== "ready") {
       return [];
     }
+    if (this.entityCache && Date.now() - this.entityCache.fetchedAt < ENTITY_CACHE_TTL_MS) {
+      return this.entityCache.entities;
+    }
+    const entities = await this.fetchSmarthomeEntities();
+    this.entityCache = { fetchedAt: Date.now(), entities };
+    return entities;
+  }
+
+  private fetchSmarthomeEntities(): Promise<SmarthomeEntity[]> {
     return new Promise((resolve, reject) => {
       this.alexa.getSmarthomeEntities((err, data) => {
         if (err) return reject(err);
@@ -194,26 +186,13 @@ export class AlexaService {
     });
   }
 
-  private loadCookie(): unknown | undefined {
-    try {
-      if (!fs.existsSync(this.config.alexaCookieFile)) return undefined;
-      const raw = fs.readFileSync(this.config.alexaCookieFile, "utf8");
-      return JSON.parse(raw);
-    } catch (err) {
-      console.warn(`[alexa] failed reading ${this.config.alexaCookieFile}:`, err);
-      return undefined;
-    }
+  private loadCookie(): unknown {
+    return readJsonFile(this.config.alexaCookieFile);
   }
 
   private persistCookie(): void {
-    if (!this.alexa.cookieData) return;
-    try {
-      fs.mkdirSync(path.dirname(this.config.alexaCookieFile), { recursive: true });
-      const tmp = `${this.config.alexaCookieFile}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify(this.alexa.cookieData), { mode: 0o600 });
-      fs.renameSync(tmp, this.config.alexaCookieFile);
-    } catch (err) {
-      console.error(`[alexa] failed saving ${this.config.alexaCookieFile}:`, err);
+    if (this.alexa.cookieData) {
+      writeJsonFile(this.config.alexaCookieFile, this.alexa.cookieData);
     }
   }
 }

@@ -33,10 +33,14 @@ interface HapControllerModule {
   ) => HapHttpClient;
 }
 
-const IID_CURRENT_STATE = 275; // 0=Off, 1=Heating, 2=Cooling
-const IID_TARGET_STATE = 276;  // 0=Off, 1=Heat, 2=Cool, 3=Auto
-const IID_CURRENT_TEMP = 277;  // °C
-const IID_TARGET_TEMP = 278;   // °C
+const IID_CURRENT_STATE = 275;
+const IID_TARGET_STATE = 276;
+const IID_CURRENT_TEMP = 277;
+const IID_TARGET_TEMP = 278;
+
+const HVAC_ACTIONS: readonly HvacAction[] = ["idle", "heating", "cooling"];
+const HVAC_MODES: readonly HvacMode[] = ["off", "heat", "cool", "auto"];
+const HOMEKIT_STEP_C = 0.5;
 
 const CHAR_IDS = [
   `1.${IID_CURRENT_STATE}`,
@@ -50,28 +54,8 @@ function cToF(c: number): number {
 }
 
 function fToC(f: number): number {
-  // HomeKit thermostats step in 0.5°C increments
-  return Math.round((((f - 32) * 5) / 9) * 2) / 2;
-}
-
-function toHvacAction(val: unknown): HvacAction {
-  if (val === 1) return "heating";
-  if (val === 2) return "cooling";
-  return "idle";
-}
-
-function toHvacMode(val: unknown): HvacMode {
-  if (val === 1) return "heat";
-  if (val === 2) return "cool";
-  if (val === 3) return "auto";
-  return "off";
-}
-
-function fromHvacMode(mode: HvacMode): number {
-  if (mode === "heat") return 1;
-  if (mode === "cool") return 2;
-  if (mode === "auto") return 3;
-  return 0;
+  const celsius = ((f - 32) * 5) / 9;
+  return Math.round(celsius / HOMEKIT_STEP_C) * HOMEKIT_STEP_C;
 }
 
 export class ThermostatService {
@@ -81,6 +65,7 @@ export class ThermostatService {
   private reconnectTimer?: ReturnType<typeof setTimeout>;
   private hvacListeners: Array<(action: "heating" | "cooling") => void> = [];
   private status: ThermostatStatus;
+  private hasBaseline = false;
 
   constructor(private readonly config: Config) {
     this.status = {
@@ -136,12 +121,17 @@ export class ThermostatService {
   stop(): void {
     if (this.pollTimer) clearInterval(this.pollTimer);
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
-    try {
-      this.client?.close();
-    } catch {
-      // ignore
-    }
+    this.closeClient();
+  }
+
+  private closeClient(): void {
+    const client = this.client;
     this.client = undefined;
+    try {
+      client?.close();
+    } catch (err) {
+      console.warn("[thermostat] closing the HomeKit connection failed:", err);
+    }
   }
 
   private createClient(): HapHttpClient {
@@ -164,11 +154,7 @@ export class ThermostatService {
 
   private async connectAndSubscribe(): Promise<void> {
     if (!this.pairingData) return;
-    try {
-      this.client?.close();
-    } catch {
-      // ignore
-    }
+    this.closeClient();
     try {
       const client = this.createClient();
       this.client = client;
@@ -176,12 +162,18 @@ export class ThermostatService {
       client.on("event", (ev: unknown) => {
         const parsed = ev as { characteristics?: HapCharacteristic[] } | null;
         if (parsed?.characteristics) {
-          this.applyCharacteristics(parsed.characteristics, true);
+          this.applyCharacteristics(parsed.characteristics);
         }
       });
 
+      client.on("event-disconnect", () => {
+        if (this.client !== client) return;
+        console.warn("[thermostat] push connection dropped, reconnecting");
+        this.scheduleReconnect();
+      });
+
       const res = await client.getCharacteristics(CHAR_IDS);
-      this.applyCharacteristics(res.characteristics, false);
+      this.applyCharacteristics(res.characteristics);
 
       try {
         await client.subscribeCharacteristics(CHAR_IDS);
@@ -209,7 +201,7 @@ export class ThermostatService {
         return;
       }
       const res = await this.client.getCharacteristics(CHAR_IDS);
-      this.applyCharacteristics(res.characteristics, true);
+      this.applyCharacteristics(res.characteristics);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       this.status.online = false;
@@ -219,13 +211,13 @@ export class ThermostatService {
     }
   }
 
-  private applyCharacteristics(chars: HapCharacteristic[], emitTransitions: boolean): void {
+  private applyCharacteristics(chars: HapCharacteristic[]): void {
     const prevAction = this.status.action;
     for (const c of chars) {
       if (c.iid === IID_CURRENT_STATE && typeof c.value === "number") {
-        this.status.action = toHvacAction(c.value);
+        this.status.action = HVAC_ACTIONS[c.value] ?? "idle";
       } else if (c.iid === IID_TARGET_STATE && typeof c.value === "number") {
-        this.status.mode = toHvacMode(c.value);
+        this.status.mode = HVAC_MODES[c.value] ?? "off";
       } else if (c.iid === IID_CURRENT_TEMP && typeof c.value === "number") {
         this.status.currentTempF = cToF(c.value);
       } else if (c.iid === IID_TARGET_TEMP && typeof c.value === "number") {
@@ -236,8 +228,10 @@ export class ThermostatService {
     this.status.error = undefined;
     this.status.updatedAt = new Date().toISOString();
 
+    const isFirstReading = !this.hasBaseline;
+    this.hasBaseline = true;
     if (
-      emitTransitions &&
+      !isFirstReading &&
       prevAction === "idle" &&
       (this.status.action === "heating" || this.status.action === "cooling")
     ) {
@@ -259,7 +253,7 @@ export class ThermostatService {
     }
     const payload: Record<string, unknown> = {};
     if (req.mode !== undefined) {
-      payload[`1.${IID_TARGET_STATE}`] = fromHvacMode(req.mode);
+      payload[`1.${IID_TARGET_STATE}`] = HVAC_MODES.indexOf(req.mode);
     }
     if (req.targetTempF !== undefined) {
       const clampedF = Math.max(50, Math.min(90, req.targetTempF));
@@ -272,7 +266,7 @@ export class ThermostatService {
     const client = this.client ?? this.createClient();
     await client.setCharacteristics(payload);
     const res = await client.getCharacteristics(CHAR_IDS);
-    this.applyCharacteristics(res.characteristics, true);
+    this.applyCharacteristics(res.characteristics);
     return this.getStatus();
   }
 }

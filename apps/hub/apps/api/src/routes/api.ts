@@ -1,33 +1,22 @@
 import { Hono } from "hono";
-import {
-  type ClimateStatus,
-  type CreateTaskRequest,
-  type DiffuserCommandRequest,
-  type HubStatus,
-  type ScentAutomationConfig,
-  type SmarthomeActionRequest,
-  type ThermostatControlRequest,
-  type UpdateTaskRequest,
+import type {
+  CreateTaskRequest,
+  HubStatus,
+  SmarthomeActionRequest,
+  SmarthomeEntity,
+  UpdateTaskRequest,
 } from "@hub/shared";
-import type { AlexaService } from "../alexa.js";
 import type { Config } from "../config.js";
-import type { DiffuserService } from "../diffuser.js";
-import type { MediaService } from "../media.js";
-import type { MqttBridge } from "../mqtt.js";
-import type { NotionTasksService } from "../notion.js";
+import { errorMessage } from "../errors.js";
 import { isInQuietHours } from "../quiet-hours.js";
-import type { ThermostatService } from "../thermostat.js";
+import type { Services } from "../services.js";
 
 export function createApiRoutes(
   config: Config,
-  alexa: AlexaService,
-  mqttBridge: MqttBridge,
-  media: MediaService,
-  notionTasks: NotionTasksService,
-  thermostat: ThermostatService,
-  diffuser: DiffuserService,
+  services: Services,
   startedAtMs: number,
 ): Hono<{ Variables: { userEmail?: string } }> {
+  const { alexa, mqtt, notifier, frigate, media, notionTasks } = services;
   const app = new Hono<{ Variables: { userEmail?: string } }>();
 
   app.get("/status", (c) => {
@@ -38,23 +27,35 @@ export function createApiRoutes(
       quietHours: config.quietHours,
       inQuietHours: isInQuietHours(config.quietHours),
       alexa: alexa.getStatus(),
-      mqtt: mqttBridge.getStatus(),
-      recentEventCount: mqttBridge.getRecentEvents().length,
+      mqtt: mqtt.getStatus(),
+      recentEventCount: frigate.getActivity().events.length,
     };
     return c.json(status);
   });
 
   app.get("/events", (c) => {
-    return c.json({ events: mqttBridge.getRecentEvents() });
+    return c.json(frigate.getActivity());
+  });
+
+  app.get("/frigate/snapshots/:camera/:label", (c) => {
+    const image = frigate.getSnapshotImage(c.req.param("camera"), c.req.param("label"));
+    if (!image) {
+      return c.json({ error: "snapshot not found" }, 404);
+    }
+    return c.body(new Uint8Array(image), 200, {
+      "Content-Type": "image/jpeg",
+      "Cache-Control": "private, max-age=3600",
+      "X-Content-Type-Options": "nosniff",
+    });
   });
 
   app.get("/notifications", (c) => {
-    return c.json({ notifications: alexa.getNotificationLog() });
+    return c.json({ notifications: notifier.getLog() });
   });
 
   app.get("/alexa/devices", async (c) => {
     const devices = alexa.getDevices();
-    let smarthome: Awaited<ReturnType<AlexaService["getSmarthomeEntities"]>> = [];
+    let smarthome: SmarthomeEntity[] = [];
     try {
       smarthome = await alexa.getSmarthomeEntities();
     } catch (err) {
@@ -74,8 +75,7 @@ export function createApiRoutes(
       await alexa.setSmarthomePower(entityId, action);
       return c.json({ status: "ok", entityId, action });
     } catch (err) {
-      const detail = err instanceof Error ? err.message : String(err);
-      return c.json({ error: detail }, 502);
+      return c.json({ error: errorMessage(err) }, 502);
     }
   });
 
@@ -89,8 +89,7 @@ export function createApiRoutes(
       await media.triggerJellyfinScan();
       return c.json({ status: "started" });
     } catch (err) {
-      const detail = err instanceof Error ? err.message : String(err);
-      return c.json({ error: detail }, 502);
+      return c.json({ error: errorMessage(err) }, 502);
     }
   });
 
@@ -117,8 +116,7 @@ export function createApiRoutes(
       });
       return c.json({ task }, 201);
     } catch (err) {
-      const detail = err instanceof Error ? err.message : String(err);
-      return c.json({ error: detail }, 502);
+      return c.json({ error: errorMessage(err) }, 502);
     }
   });
 
@@ -135,56 +133,8 @@ export function createApiRoutes(
       });
       return c.json({ task });
     } catch (err) {
-      const detail = err instanceof Error ? err.message : String(err);
-      return c.json({ error: detail }, 502);
+      return c.json({ error: errorMessage(err) }, 502);
     }
-  });
-
-  app.get("/climate", (c) => {
-    const data: ClimateStatus = {
-      thermostat: thermostat.getStatus(),
-      diffuser: diffuser.getStatus(),
-      automation: diffuser.getAutomation(),
-    };
-    return c.json(data);
-  });
-
-  app.post("/thermostat", async (c) => {
-    const body = (await c.req.json().catch(() => null)) as ThermostatControlRequest | null;
-    if (!body || (body.mode === undefined && body.targetTempF === undefined)) {
-      return c.json({ error: "mode or targetTempF is required" }, 400);
-    }
-    try {
-      const updated = await thermostat.control(body);
-      return c.json({ thermostat: updated });
-    } catch (err) {
-      const detail = err instanceof Error ? err.message : String(err);
-      return c.json({ error: detail }, 502);
-    }
-  });
-
-  app.post("/diffuser", async (c) => {
-    const body = (await c.req.json().catch(() => null)) as Partial<DiffuserCommandRequest> | null;
-    const action = body?.action;
-    if (action !== "on" && action !== "off" && action !== "burst" && action !== "refresh") {
-      return c.json({ error: "action ('on' | 'off' | 'burst' | 'refresh') is required" }, 400);
-    }
-    try {
-      diffuser.sendCommand({ action, durationSeconds: body?.durationSeconds });
-      return c.json({ status: "sent", action });
-    } catch (err) {
-      const detail = err instanceof Error ? err.message : String(err);
-      return c.json({ error: detail }, 502);
-    }
-  });
-
-  app.patch("/diffuser/automation", async (c) => {
-    const body = (await c.req.json().catch(() => null)) as Partial<ScentAutomationConfig> | null;
-    if (!body) {
-      return c.json({ error: "JSON body is required" }, 400);
-    }
-    const updated = diffuser.updateAutomation(body);
-    return c.json({ automation: updated });
   });
 
   return app;

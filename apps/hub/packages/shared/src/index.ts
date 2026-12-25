@@ -11,6 +11,8 @@ export interface NotifyResponse {
   reason?: string;
 }
 
+export type NotificationSource = "http" | "mcp" | "doorbell" | "alert";
+
 export interface NotificationLogEntry {
   id: string;
   mode: NotifyMode;
@@ -19,7 +21,7 @@ export interface NotificationLogEntry {
   urgent: boolean;
   status: "sent" | "skipped" | "error";
   reason?: string;
-  source: "http" | "mcp" | "doorbell";
+  source: NotificationSource;
   timestamp: string;
 }
 
@@ -38,6 +40,11 @@ export interface SmarthomeEntity {
   controllable: boolean;
 }
 
+export interface AlexaDevicesResponse {
+  devices: AlexaDevice[];
+  smarthome: SmarthomeEntity[];
+}
+
 export interface SmarthomeActionRequest {
   entityId: string;
   action: "turnOn" | "turnOff";
@@ -51,6 +58,18 @@ export interface FrigateEventSummary {
   subLabel?: string | null;
   receivedAt: string;
   announced: boolean;
+}
+
+export interface FrigateSnapshotSummary {
+  camera: string;
+  label: string;
+  version: number;
+  receivedAt: string | null;
+}
+
+export interface FrigateActivity {
+  events: FrigateEventSummary[];
+  snapshots: FrigateSnapshotSummary[];
 }
 
 export interface JellyfinSession {
@@ -165,8 +184,24 @@ export interface ThermostatControlRequest {
   targetTempF?: number;
 }
 
+export type DiffuserAction = "on" | "off" | "burst" | "refresh";
+
+export interface DiffuserCommandRequest {
+  id?: string;
+  action: DiffuserAction;
+  durationSeconds?: number;
+}
+
+export interface DiffuserCommandResult {
+  id: string;
+  action: DiffuserAction;
+  ok: boolean;
+  error?: string;
+}
+
 export interface DiffuserStatus {
   online: boolean;
+  bridgeOnline: boolean;
   name: string;
   mac: string;
   power: boolean | null;
@@ -179,13 +214,7 @@ export interface DiffuserStatus {
   bridgeHost?: string;
   updatedAt?: string;
   error?: string;
-}
-
-export type DiffuserAction = "on" | "off" | "burst" | "refresh";
-
-export interface DiffuserCommandRequest {
-  action: DiffuserAction;
-  durationSeconds?: number;
+  lastCommand?: DiffuserCommandResult;
 }
 
 export interface ScentAutomationConfig {
@@ -197,8 +226,16 @@ export interface ScentAutomationConfig {
   lastTriggerReason: string | null;
 }
 
+export type HubAlertKind = "bridge-offline" | "low-oil";
+
+export interface HubAlert {
+  kind: HubAlertKind;
+  message: string;
+}
+
 export interface ClimateStatus {
   thermostat: ThermostatStatus;
   diffuser: DiffuserStatus;
   automation: ScentAutomationConfig;
+  alerts: HubAlert[];
 }

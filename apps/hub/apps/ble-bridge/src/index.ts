@@ -1,160 +1,134 @@
-import os from "node:os";
 import mqtt from "mqtt";
-import type { DiffuserCommandRequest, DiffuserStatus } from "@hub/shared";
-import { VangoghBleClient, type VangoghState } from "./vangogh.js";
+import type { DiffuserAction, DiffuserCommandRequest, DiffuserStatus } from "@hub/shared";
+import { FileBurstStore } from "./burst-store.js";
+import { BurstController, clampBurstSeconds } from "./burst.js";
+import { config } from "./config.js";
+import type { VangoghState } from "./protocol.js";
+import { VangoghBleClient } from "./vangogh.js";
 
-const DIFFUSER_MAC = (process.env.DIFFUSER_MAC ?? "E0:24:01:B3:70:12").toUpperCase();
-const MQTT_URL = process.env.MQTT_URL ?? "mqtt://192.168.1.21:31883";
-const MQTT_USERNAME = process.env.MQTT_USERNAME ?? "hub";
-const MQTT_PASSWORD = process.env.MQTT_PASSWORD ?? "";
-const STATE_TOPIC = process.env.DIFFUSER_STATE_TOPIC ?? "diffuser/vangogh/state";
-const CMD_TOPIC = process.env.DIFFUSER_CMD_TOPIC ?? "diffuser/vangogh/cmd";
-const POLL_INTERVAL_MS = Number(process.env.POLL_INTERVAL_MS ?? String(10 * 60 * 1000));
-const DEFAULT_BURST_SECONDS = Number(process.env.DEFAULT_BURST_SECONDS ?? "180");
+const ACTIONS: readonly DiffuserAction[] = ["on", "off", "burst", "refresh"];
+const SHUTDOWN_OFF_TIMEOUT_MS = 20_000;
 
-const ble = new VangoghBleClient(DIFFUSER_MAC);
-const bridgeHost = os.hostname();
+const ble = new VangoghBleClient(config.diffuserMac);
 
-let currentState: DiffuserStatus = {
+let state: Omit<DiffuserStatus, "bridgeOnline" | "burstActive" | "burstEndsAt"> = {
   online: false,
   name: "Vangogh 2.0",
-  mac: DIFFUSER_MAC,
+  mac: config.diffuserMac,
   power: null,
   fan: null,
   oilPercent: null,
-  burstActive: false,
-  burstEndsAt: null,
-  bridgeHost,
+  bridgeHost: config.bridgeHost,
 };
 
-let burstTimer: ReturnType<typeof setTimeout> | null = null;
+const burst = new BurstController({
+  setPower: async (on) => recordReading({ ...(await ble.setPower(on)), power: on }),
+  store: new FileBurstStore(config.burstStateFile),
+  onAutoOff: (error) => {
+    if (error) {
+      console.error(`[ble-bridge] burst auto-off failed, will retry: ${error.message}`);
+      recordFailure(`Burst auto-off failed, retrying: ${error.message}`);
+    } else {
+      console.log("[ble-bridge] burst finished, diffuser is off");
+    }
+    publishState();
+  },
+});
 
-function clearBurstTimer(): void {
-  if (burstTimer) {
-    clearTimeout(burstTimer);
-    burstTimer = null;
-  }
-  currentState.burstActive = false;
-  currentState.burstEndsAt = null;
-}
+const client = mqtt.connect(config.mqttUrl, {
+  clientId: `ble-bridge-${config.bridgeHost}`,
+  username: config.mqttUsername || undefined,
+  password: config.mqttPassword || undefined,
+  reconnectPeriod: 5000,
+  keepalive: 20,
+  will: { topic: config.availabilityTopic, payload: Buffer.from("offline"), retain: true, qos: 1 },
+});
 
-function mergeBleState(partial: VangoghState): void {
-  currentState = {
-    ...currentState,
+function recordReading(reading: VangoghState): void {
+  state = {
+    ...state,
     online: true,
-    name: partial.name || currentState.name,
-    power: partial.power !== null ? partial.power : currentState.power,
-    fan: partial.fan !== null ? partial.fan : currentState.fan,
-    oilPercent: partial.oilPercent !== null ? partial.oilPercent : currentState.oilPercent,
-    pcbaVersion: partial.pcbaVersion ?? currentState.pcbaVersion,
-    firmwareVersion: partial.firmwareVersion ?? currentState.firmwareVersion,
-    bridgeHost,
+    name: reading.name || state.name,
+    power: reading.power ?? state.power,
+    fan: reading.fan ?? state.fan,
+    oilPercent: reading.oilPercent ?? state.oilPercent,
+    pcbaVersion: reading.pcbaVersion ?? state.pcbaVersion,
+    firmwareVersion: reading.firmwareVersion ?? state.firmwareVersion,
     updatedAt: new Date().toISOString(),
     error: undefined,
   };
 }
 
-const client = mqtt.connect(MQTT_URL, {
-  clientId: `ble-bridge-${bridgeHost}`,
-  username: MQTT_USERNAME || undefined,
-  password: MQTT_PASSWORD || undefined,
-  reconnectPeriod: 5000,
-});
+function recordFailure(error: string): void {
+  state = { ...state, online: false, error, updatedAt: new Date().toISOString() };
+}
 
 function publishState(): void {
-  client.publish(STATE_TOPIC, JSON.stringify(currentState), { retain: true, qos: 1 });
+  const payload = { ...state, ...burst.getStatus() };
+  client.publish(config.stateTopic, JSON.stringify(payload), { retain: true, qos: 1 });
+}
+
+async function readStatus(): Promise<void> {
+  recordReading(await ble.queryStatus());
+  console.log(`[ble-bridge] status: power=${state.power} oil=${state.oilPercent}%`);
 }
 
 async function refreshStatus(): Promise<void> {
   try {
-    const state = await ble.queryStatus();
-    mergeBleState(state);
-    console.log(
-      `[ble-bridge] status: name="${currentState.name}" power=${currentState.power} oil=${currentState.oilPercent}% fw=${currentState.firmwareVersion ?? "?"}`,
-    );
+    await readStatus();
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    currentState = {
-      ...currentState,
-      online: false,
-      error: msg,
-      updatedAt: new Date().toISOString(),
-    };
-    console.error(`[ble-bridge] status query failed: ${msg}`);
+    const message = err instanceof Error ? err.message : String(err);
+    console.error(`[ble-bridge] status query failed: ${message}`);
+    recordFailure(message);
   }
   publishState();
 }
 
-async function handleCommand(cmd: DiffuserCommandRequest): Promise<void> {
-  console.log(`[ble-bridge] command:`, cmd);
+function execute(command: DiffuserCommandRequest): Promise<void> {
+  switch (command.action) {
+    case "refresh":
+      return readStatus();
+    case "burst":
+      return burst.start(clampBurstSeconds(command.durationSeconds, config.defaultBurstSeconds));
+    case "on":
+    case "off":
+      return burst.setContinuousPower(command.action === "on");
+  }
+}
+
+async function handleCommand(command: DiffuserCommandRequest): Promise<void> {
+  console.log("[ble-bridge] command:", command);
+  const { id = "", action } = command;
   try {
-    if (cmd.action === "refresh") {
-      await refreshStatus();
-      return;
-    }
-
-    if (cmd.action === "off") {
-      clearBurstTimer();
-      const state = await ble.setPower(false);
-      mergeBleState({ ...state, power: false });
-      publishState();
-      return;
-    }
-
-    if (cmd.action === "on") {
-      clearBurstTimer();
-      const state = await ble.setPower(true);
-      mergeBleState({ ...state, power: true });
-      publishState();
-      return;
-    }
-
-    if (cmd.action === "burst") {
-      const durationSec = Math.max(30, Math.min(1800, Number(cmd.durationSeconds ?? DEFAULT_BURST_SECONDS)));
-      clearBurstTimer();
-      const state = await ble.setPower(true);
-      mergeBleState({ ...state, power: true });
-      const endsAt = new Date(Date.now() + durationSec * 1000).toISOString();
-      currentState.burstActive = true;
-      currentState.burstEndsAt = endsAt;
-      publishState();
-      console.log(`[ble-bridge] burst started for ${durationSec}s (ends ${endsAt})`);
-
-      burstTimer = setTimeout(() => {
-        burstTimer = null;
-        void (async () => {
-          console.log("[ble-bridge] burst finished — turning diffuser OFF");
-          currentState.burstActive = false;
-          currentState.burstEndsAt = null;
-          try {
-            const offState = await ble.setPower(false);
-            mergeBleState({ ...offState, power: false });
-          } catch (err) {
-            const msg = err instanceof Error ? err.message : String(err);
-            currentState.error = `Burst auto-off failed: ${msg}`;
-            console.error(`[ble-bridge] burst auto-off failed: ${msg}`);
-          }
-          publishState();
-        })();
-      }, durationSec * 1000);
-    }
+    await execute(command);
+    state.lastCommand = { id, action, ok: true };
+    console.log(`[ble-bridge] ${action} confirmed`);
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    currentState = {
-      ...currentState,
-      online: false,
-      error: msg,
-      updatedAt: new Date().toISOString(),
-    };
-    console.error(`[ble-bridge] command ${cmd.action} failed: ${msg}`);
-    publishState();
+    const error = err instanceof Error ? err.message : String(err);
+    console.error(`[ble-bridge] ${action} failed: ${error}`);
+    recordFailure(error);
+    state.lastCommand = { id, action, ok: false, error };
+  }
+  publishState();
+}
+
+function parseCommand(payload: Buffer): DiffuserCommandRequest | null {
+  try {
+    const parsed = JSON.parse(payload.toString("utf8")) as DiffuserCommandRequest | null;
+    return parsed && ACTIONS.includes(parsed.action) ? parsed : null;
+  } catch {
+    return null;
   }
 }
 
 client.on("connect", () => {
-  console.log(`[ble-bridge] connected to MQTT ${MQTT_URL} as ${bridgeHost} (target ${DIFFUSER_MAC})`);
-  client.subscribe(CMD_TOPIC, (err) => {
-    if (err) console.error(`[ble-bridge] subscribe failed:`, err.message);
+  console.log(`[ble-bridge] connected to ${config.mqttUrl} as ${config.bridgeHost}`);
+  client.subscribe(config.commandTopic, (err) => {
+    if (err) {
+      console.error("[ble-bridge] subscribe failed:", err.message);
+      return;
+    }
+    client.publish(config.availabilityTopic, "online", { retain: true, qos: 1 });
   });
   void refreshStatus();
 });
@@ -164,31 +138,33 @@ client.on("error", (err) => {
 });
 
 client.on("message", (topic, payload) => {
-  if (topic !== CMD_TOPIC) return;
-  try {
-    const parsed = JSON.parse(payload.toString("utf8")) as DiffuserCommandRequest;
-    if (parsed?.action) {
-      void handleCommand(parsed);
-    }
-  } catch (err) {
-    console.warn("[ble-bridge] invalid cmd JSON:", err);
+  if (topic !== config.commandTopic) return;
+  const command = parseCommand(payload);
+  if (!command) {
+    console.warn("[ble-bridge] ignored an invalid command");
+    return;
   }
+  void handleCommand(command);
 });
 
-const pollHandle = setInterval(() => {
-  if (!currentState.burstActive) {
-    void refreshStatus();
-  }
-}, POLL_INTERVAL_MS);
+burst.resume();
 
-function shutdown(signal: string): void {
+const pollTimer = setInterval(() => {
+  if (!burst.getStatus().burstActive) void refreshStatus();
+}, config.pollIntervalMs);
+
+async function shutdown(signal: string): Promise<void> {
   console.log(`[ble-bridge] received ${signal}, shutting down`);
-  clearInterval(pollHandle);
-  clearBurstTimer();
-  client.end(true);
+  clearInterval(pollTimer);
+  setTimeout(() => process.exit(0), SHUTDOWN_OFF_TIMEOUT_MS).unref();
+  await burst.stop().catch((err: unknown) => {
+    console.error("[ble-bridge] could not turn off the diffuser, will retry on next start:", err);
+  });
+  publishState();
+  client.publish(config.availabilityTopic, "offline", { retain: true, qos: 1 });
   ble.destroy();
-  process.exit(0);
+  client.end(false, {}, () => process.exit(0));
 }
 
-process.on("SIGINT", () => shutdown("SIGINT"));
-process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.once("SIGINT", () => void shutdown("SIGINT"));
+process.once("SIGTERM", () => void shutdown("SIGTERM"));

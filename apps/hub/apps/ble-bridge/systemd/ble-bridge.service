@@ -1,0 +1,14 @@
+[Unit]
+Description=Vangogh diffuser Bluetooth to MQTT bridge
+
+[Service]
+EnvironmentFile=%h/.config/ble-bridge.env
+ExecStart=%h/.local/share/mise/installs/node/24/bin/node %h/.local/share/ble-bridge/dist/index.js
+StateDirectory=ble-bridge
+Restart=always
+RestartSec=10
+TimeoutStopSec=30
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target

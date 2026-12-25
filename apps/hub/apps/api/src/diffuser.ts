@@ -1,35 +1,37 @@
-import fs from "node:fs";
-import path from "node:path";
 import type {
   DiffuserCommandRequest,
+  DiffuserCommandResult,
   DiffuserStatus,
   ScentAutomationConfig,
 } from "@hub/shared";
 import type { Config } from "./config.js";
+import { errorMessage } from "./errors.js";
 import type { MqttBridge } from "./mqtt.js";
 import { isInQuietHours } from "./quiet-hours.js";
+import { ScentAutomationStore, findSkipReason } from "./scent-automation.js";
 
 const STATE_TOPIC = "diffuser/vangogh/state";
-const CMD_TOPIC = "diffuser/vangogh/cmd";
+const COMMAND_TOPIC = "diffuser/vangogh/cmd";
+const AVAILABILITY_TOPIC = "diffuser/vangogh/bridge";
+const COMMAND_TIMEOUT_MS = 150_000;
 
-const DEFAULT_AUTOMATION: ScentAutomationConfig = {
-  enabled: true,
-  burstSeconds: 180,
-  cooldownMinutes: 45,
-  respectQuietHours: true,
-  lastTriggeredAt: null,
-  lastTriggerReason: null,
-};
+interface PendingCommand {
+  resolve(): void;
+  reject(err: Error): void;
+}
 
 export class DiffuserService {
-  private diffuser: DiffuserStatus;
-  private automation: ScentAutomationConfig;
+  private state: Omit<DiffuserStatus, "bridgeOnline">;
+  private bridgeOnline = false;
+  private burstPending = false;
+  private readonly automation: ScentAutomationStore;
+  private readonly pendingCommands = new Map<string, PendingCommand>();
 
   constructor(
     private readonly config: Config,
-    private readonly mqtt: MqttBridge,
+    private readonly mqtt: Pick<MqttBridge, "subscribe" | "publish">,
   ) {
-    this.diffuser = {
+    this.state = {
       online: false,
       name: "Vangogh 2.0",
       mac: config.diffuserMac,
@@ -39,113 +41,108 @@ export class DiffuserService {
       burstActive: false,
       burstEndsAt: null,
     };
-    this.automation = this.loadAutomation();
+    this.automation = new ScentAutomationStore(config.scentAutomationFile);
   }
 
   start(): void {
-    this.mqtt.onTopic(STATE_TOPIC, (raw) => {
-      try {
-        const parsed = JSON.parse(raw) as Partial<DiffuserStatus>;
-        this.diffuser = {
-          ...this.diffuser,
-          ...parsed,
-          mac: parsed.mac ?? this.diffuser.mac,
-          name: parsed.name ?? this.diffuser.name,
-          error: parsed.error,
-        };
-      } catch (err) {
-        console.warn("[diffuser] invalid state JSON from MQTT:", err);
-      }
+    this.mqtt.subscribe(AVAILABILITY_TOPIC, ({ payload }) => {
+      this.bridgeOnline = payload.toString("utf8") === "online";
+      console.log(`[diffuser] BLE bridge is ${this.bridgeOnline ? "online" : "offline"}`);
     });
+    this.mqtt.subscribe(STATE_TOPIC, ({ payload }) => this.handleState(payload));
   }
 
   getStatus(): DiffuserStatus {
-    return { ...this.diffuser };
+    return {
+      ...this.state,
+      bridgeOnline: this.bridgeOnline,
+      online: this.bridgeOnline && this.state.online,
+    };
   }
 
   getAutomation(): ScentAutomationConfig {
-    return { ...this.automation };
-  }
-
-  sendCommand(cmd: DiffuserCommandRequest): void {
-    this.mqtt.publish(CMD_TOPIC, cmd, false);
-    console.log(`[diffuser] published command to ${CMD_TOPIC}:`, cmd);
+    return this.automation.get();
   }
 
   updateAutomation(patch: Partial<ScentAutomationConfig>): ScentAutomationConfig {
-    if (typeof patch.enabled === "boolean") {
-      this.automation.enabled = patch.enabled;
-    }
-    if (typeof patch.burstSeconds === "number" && Number.isFinite(patch.burstSeconds)) {
-      this.automation.burstSeconds = Math.max(30, Math.min(1800, Math.round(patch.burstSeconds)));
-    }
-    if (typeof patch.cooldownMinutes === "number" && Number.isFinite(patch.cooldownMinutes)) {
-      this.automation.cooldownMinutes = Math.max(5, Math.min(720, Math.round(patch.cooldownMinutes)));
-    }
-    if (typeof patch.respectQuietHours === "boolean") {
-      this.automation.respectQuietHours = patch.respectQuietHours;
-    }
-    this.saveAutomation();
-    return this.getAutomation();
+    return this.automation.update(patch);
   }
 
-  handleHvacActivated(action: "heating" | "cooling"): void {
-    if (!this.automation.enabled) {
-      console.log(`[diffuser] HVAC ${action} started, but auto-scent is disabled`);
+  sendCommand(command: DiffuserCommandRequest): string {
+    if (!this.bridgeOnline) {
+      throw new Error("The BLE bridge is offline");
+    }
+    const id = command.id ?? crypto.randomUUID();
+    this.mqtt.publish(COMMAND_TOPIC, { ...command, id });
+    console.log(`[diffuser] sent ${command.action} (${id})`);
+    return id;
+  }
+
+  async handleHvacActivated(action: "heating" | "cooling"): Promise<void> {
+    const automation = this.automation.get();
+    const skipReason = findSkipReason({
+      automation,
+      inQuietHours: isInQuietHours(this.config.quietHours),
+      bridgeOnline: this.bridgeOnline,
+      burstPending: this.burstPending,
+      nowMs: Date.now(),
+    });
+    if (skipReason) {
+      console.log(`[diffuser] HVAC ${action} started, skipping auto-scent: ${skipReason}`);
       return;
     }
-    if (this.automation.respectQuietHours && isInQuietHours(this.config.quietHours)) {
-      console.log(`[diffuser] HVAC ${action} started, skipping auto-scent (quiet hours ${this.config.quietHours})`);
-      return;
-    }
-    if (this.automation.lastTriggeredAt) {
-      const elapsedMs = Date.now() - new Date(this.automation.lastTriggeredAt).getTime();
-      const cooldownMs = this.automation.cooldownMinutes * 60_000;
-      if (elapsedMs < cooldownMs) {
-        const minsLeft = Math.ceil((cooldownMs - elapsedMs) / 60_000);
-        console.log(`[diffuser] HVAC ${action} started, in cooldown (${minsLeft}m left)`);
-        return;
-      }
-    }
 
+    const { burstSeconds } = automation;
+    this.burstPending = true;
     try {
-      this.sendCommand({
-        action: "burst",
-        durationSeconds: this.automation.burstSeconds,
-      });
-      this.automation.lastTriggeredAt = new Date().toISOString();
-      this.automation.lastTriggerReason = `HVAC ${action} (${this.automation.burstSeconds}s burst)`;
-      this.saveAutomation();
-      console.log(`[diffuser] triggered ${this.automation.burstSeconds}s scent burst for HVAC ${action}`);
+      await this.runCommand({ action: "burst", durationSeconds: burstSeconds });
+      this.automation.recordTrigger(`HVAC ${action} (${burstSeconds}s burst)`);
+      console.log(`[diffuser] ${burstSeconds}s scent burst confirmed for HVAC ${action}`);
     } catch (err) {
-      console.error("[diffuser] failed triggering HVAC scent burst:", err);
+      console.error(`[diffuser] HVAC scent burst failed: ${errorMessage(err)}`);
+    } finally {
+      this.burstPending = false;
     }
   }
 
-  private loadAutomation(): ScentAutomationConfig {
-    try {
-      if (fs.existsSync(this.config.scentAutomationFile)) {
-        const saved = JSON.parse(
-          fs.readFileSync(this.config.scentAutomationFile, "utf8"),
-        ) as Partial<ScentAutomationConfig>;
-        return { ...DEFAULT_AUTOMATION, ...saved };
-      }
-    } catch (err) {
-      console.warn("[diffuser] failed loading scent automation config:", err);
-    }
-    return { ...DEFAULT_AUTOMATION };
-  }
-
-  private saveAutomation(): void {
-    try {
-      fs.mkdirSync(path.dirname(this.config.scentAutomationFile), { recursive: true });
-      fs.writeFileSync(
-        this.config.scentAutomationFile,
-        JSON.stringify(this.automation, null, 2),
-        "utf8",
+  private async runCommand(command: DiffuserCommandRequest): Promise<void> {
+    const id = crypto.randomUUID();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const confirmed = new Promise<void>((resolve, reject) => {
+      this.pendingCommands.set(id, { resolve, reject });
+      timer = setTimeout(
+        () => reject(new Error("The BLE bridge did not confirm the command")),
+        COMMAND_TIMEOUT_MS,
       );
+    });
+    try {
+      this.sendCommand({ ...command, id });
+      await confirmed;
+    } finally {
+      clearTimeout(timer);
+      this.pendingCommands.delete(id);
+    }
+  }
+
+  private handleState(payload: Buffer): void {
+    let incoming: Partial<DiffuserStatus>;
+    try {
+      incoming = JSON.parse(payload.toString("utf8")) as Partial<DiffuserStatus>;
     } catch (err) {
-      console.warn("[diffuser] failed saving scent automation config:", err);
+      console.warn("[diffuser] invalid state JSON from MQTT:", err);
+      return;
+    }
+    this.state = { ...this.state, ...incoming, error: incoming.error };
+    if (incoming.lastCommand) this.settleCommand(incoming.lastCommand);
+  }
+
+  private settleCommand(result: DiffuserCommandResult): void {
+    const pending = this.pendingCommands.get(result.id);
+    if (!pending) return;
+    if (result.ok) {
+      pending.resolve();
+    } else {
+      pending.reject(new Error(result.error ?? "The diffuser command failed"));
     }
   }
 }
