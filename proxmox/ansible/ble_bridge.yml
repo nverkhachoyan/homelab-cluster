@@ -1,0 +1,5 @@
+- name: Run the diffuser's Bluetooth bridge
+  hosts: ble_bridge
+  gather_facts: false
+  roles:
+    - ble_bridge

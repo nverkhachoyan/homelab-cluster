@@ -1,0 +1,20 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Vangogh diffuser Bluetooth to MQTT bridge
+Wants=network-online.target
+After=network-online.target bluetooth.service
+
+[Service]
+EnvironmentFile=/etc/ble-bridge.env
+ExecStart=/usr/bin/node {{ ble_bridge_dir }}/dist/index.js
+DynamicUser=true
+StateDirectory=ble-bridge
+Restart=always
+RestartSec=10
+TimeoutStopSec=30
+NoNewPrivileges=true
+ProtectHome=true
+PrivateDevices=true
+
+[Install]
+WantedBy=multi-user.target

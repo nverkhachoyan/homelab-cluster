@@ -212,3 +212,22 @@ Create `roles/<name>/` with `tasks/main.yml` (plus `defaults/`, `templates/`,
 `handlers/` as needed) and list it in `site.yml`. Keep secrets out of the repo;
 read them from environment variables loaded by direnv, as the other tooling
 here does.
+
+### `ble_bridge`
+
+Runs the attic diffuser's Bluetooth to MQTT bridge (`apps/hub/apps/ble-bridge`)
+as a systemd service. It has its own playbook, so `site.yml` doesn't start it.
+Needs `pnpm` locally and `MQTT_HUB_PASSWORD` from `.env`.
+
+Check that the node can hear the diffuser before moving the bridge there:
+
+```sh
+ssh root@192.168.1.13 'bluetoothctl --timeout 20 scan le | grep E0:24:01:B3:70:12'
+```
+
+Then stop the current bridge and deploy:
+
+```sh
+systemctl --user disable --now ble-bridge   # on hal9000
+uvx --from ansible-core ansible-playbook ble_bridge.yml
+```

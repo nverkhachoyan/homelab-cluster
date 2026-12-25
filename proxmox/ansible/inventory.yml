@@ -34,6 +34,10 @@ all:
         athena:
         hera:
         poseidon:
+    # Runs the diffuser's Bluetooth bridge; needs an antenna that reaches the attic.
+    ble_bridge:
+      hosts:
+        athena:
     # Guest VMs, configured by their own playbooks rather than site.yml.
     guests:
       hosts:

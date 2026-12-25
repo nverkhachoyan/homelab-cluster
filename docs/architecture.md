@@ -29,7 +29,13 @@ Real-Debrid-only streaming pipeline—no local torrenting or NFS:
 - **`homelab-hub`** (`apps/hub`): Node 24 + TypeScript + Hono API (`ghcr.io/nverkhachoyan/homelab-hub`, auto-built via `.github/workflows/build-hub.yml`):
   - Serves `notify.nverk.me` (`/speak`, `/announce`, `/mcp`, quiet hours `22-8`) and `hub.nverk.me` (`/api/status`, `/api/events`, `/api/alexa/devices`).
   - Uses `alexa-remote2` with a persisted cookie (`/data/alexa-auth.json`) for Echo TTS/announcements and Alexa-paired smarthome discovery.
-  - Subscribes to `frigate/events` on Mosquitto to announce front doorbell rings on the Echo.
+  - Subscribes to `frigate/events` on Mosquitto to announce front doorbell rings on the Echo, and keeps the latest `frigate/+/+/snapshot` images in memory for the dashboard.
+  - Controls the Honeywell thermostat over HomeKit and sends the attic diffuser a scent burst when heating or cooling starts. The cooldown starts only after the bridge confirms the burst.
+- **`ble-bridge`** (`apps/hub/apps/ble-bridge`): Runs outside the cluster, on one machine within Bluetooth range of the diffuser.
+  - Topics: `diffuser/vangogh/cmd` (commands), `diffuser/vangogh/state` (retained state and last command result), `diffuser/vangogh/bridge` (retained `online`/`offline`, set to `offline` by the broker if the bridge disappears).
+  - Bursts are saved to disk, so a restart still turns the diffuser off on time; a failed auto-off is retried until it works.
+  - `hal9000`: `apps/hub/apps/ble-bridge/scripts/install-user-service.sh` installs or updates a systemd user service. It runs only while that user is logged in.
+  - `athena`: the `ble_bridge` Ansible role, once an antenna reaches the attic. Stop the `hal9000` service first; two bridges would both act on every command.
 
 ## Storage (`k3s-server-01`)
 

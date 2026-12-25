@@ -1,0 +1,82 @@
+- name: Check that the MQTT password is set
+  ansible.builtin.assert:
+    that: ble_bridge_mqtt_password | length > 0
+    fail_msg: Set MQTT_HUB_PASSWORD (see .env.example).
+    quiet: true
+
+- name: Bundle the bridge on this machine
+  ansible.builtin.shell: |
+    set -euo pipefail
+    staging=$(mktemp -d)
+    trap 'rm -rf "$staging"' EXIT
+    "{{ playbook_dir }}/../../apps/hub/apps/ble-bridge/scripts/bundle.sh" "$staging/bundle"
+    mkdir -p "$(dirname "{{ ble_bridge_archive }}")"
+    tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
+      -C "$staging/bundle" -c . | gzip -n > "{{ ble_bridge_archive }}"
+  args:
+    executable: /bin/bash
+  delegate_to: localhost
+  become: false
+  changed_when: false
+
+- name: Install BlueZ and Node.js
+  ansible.builtin.apt:
+    name: [bluez, nodejs]
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Start Bluetooth
+  ansible.builtin.systemd_service:
+    name: bluetooth
+    enabled: true
+    state: started
+
+- name: Copy the bundle
+  ansible.builtin.copy:
+    src: "{{ ble_bridge_archive }}"
+    dest: /var/cache/ble-bridge.tar.gz
+    mode: "0644"
+  register: ble_bridge_bundle
+
+- name: Remove the previous version
+  ansible.builtin.file:
+    path: "{{ ble_bridge_dir }}"
+    state: absent
+  when: ble_bridge_bundle is changed
+
+- name: Create the install directory
+  ansible.builtin.file:
+    path: "{{ ble_bridge_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Unpack the bundle
+  ansible.builtin.unarchive:
+    src: /var/cache/ble-bridge.tar.gz
+    dest: "{{ ble_bridge_dir }}"
+    remote_src: true
+    creates: "{{ ble_bridge_dir }}/dist/index.js"
+  notify: Restart ble-bridge
+
+- name: Write the settings
+  ansible.builtin.template:
+    src: ble-bridge.env.j2
+    dest: /etc/ble-bridge.env
+    mode: "0600"
+  no_log: true
+  notify: Restart ble-bridge
+
+- name: Install the service
+  ansible.builtin.template:
+    src: ble-bridge.service.j2
+    dest: /etc/systemd/system/ble-bridge.service
+    mode: "0644"
+  notify: Restart ble-bridge
+
+- name: Start the bridge
+  ansible.builtin.systemd_service:
+    name: ble-bridge
+    enabled: true
+    state: started
+    daemon_reload: true
