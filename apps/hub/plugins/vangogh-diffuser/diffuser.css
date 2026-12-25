@@ -1,0 +1,36 @@
+.auto-scent-box {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.oil-track {
+  height: 6px;
+}
+
+.oil-track .progress-fill.low {
+  background: var(--warn);
+}
+
+.countdown {
+  font-variant-numeric: tabular-nums;
+}
+
+.scent-settings {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.scent-settings label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.74rem;
+  color: var(--muted);
+}

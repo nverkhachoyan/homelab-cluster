@@ -1,0 +1,67 @@
+.climate-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.temp-readout {
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.temp-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.temp-target {
+  min-width: 34px;
+  text-align: center;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+
+.history summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0;
+  font-size: 0.78rem;
+  color: var(--muted);
+  cursor: pointer;
+  list-style: none;
+}
+
+.history summary::-webkit-details-marker {
+  display: none;
+}
+
+.history[open] summary svg {
+  transform: rotate(90deg);
+}
+
+.history-list {
+  max-height: 260px;
+  margin: 4px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  font-size: 0.8rem;
+}
+
+.history-list li {
+  display: grid;
+  grid-template-columns: 104px 1fr auto;
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 0;
+  border-top: 1px solid var(--border);
+}
+
+.history-list time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}

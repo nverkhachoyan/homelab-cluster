@@ -4,7 +4,7 @@ Single-node k3s media & automation cluster on Proxmox.
 
 ## Layout
 
-- `apps/hub/` — TypeScript API (`homelab-hub`) for Alexa Echo notifications (REST + MCP), Frigate MQTT doorbell events, and future UI/Expo clients
+- `apps/hub/` — TypeScript home dashboard and automation hub built from plugins (Alexa, Frigate, thermostat, solar, backups and more), see [its README](apps/hub/README.md)
 - `kubernetes/` — k3s platform (`metallb`, `traefik`, `cloudflared`, `intel-gpu-plugin`), workloads (`media`, `automation`), and deploy scripts
 - `proxmox/` — OpenTofu VM definitions and Ansible host/Frigate playbooks
 - `docs/architecture.md` — Compact overview of the stack, storage, networking, and endpoints

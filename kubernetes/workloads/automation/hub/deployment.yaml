@@ -37,29 +37,11 @@ spec:
           env:
             - name: TZ
               value: America/Los_Angeles
-            - name: PORT
-              value: "8080"
-            - name: ALEXA_DEVICE
-              value: "Nver's Echo"
-            - name: ALEXA_COOKIE_FILE
-              value: /data/alexa-auth.json
-            - name: QUIET_HOURS
-              value: "22-8"
-            - name: MQTT_URL
-              value: mqtt://mosquitto:1883
-            - name: MQTT_USERNAME
-              value: hub
             - name: MQTT_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: automation-secrets
                   key: mqtt_hub_password
-            - name: CF_ACCESS_TEAM_DOMAIN
-              value: nverk.cloudflareaccess.com
-            - name: CF_ACCESS_AUD
-              value: 402f712ea5ec848cfd490f771b731094e82bc1458a47f931206659ad6d1daf8e
-            - name: JELLYFIN_URL
-              value: http://jellyfin-service.media.svc.cluster.local:8096
             - name: JELLYFIN_API_KEY
               valueFrom:
                 secretKeyRef:
@@ -70,8 +52,6 @@ spec:
                 secretKeyRef:
                   name: automation-secrets
                   key: realdebrid_api_token
-            - name: NOTION_TASKS_DATABASE_ID
-              value: 2760f4bc-1b52-806b-9055-e46a94a8b5cc
             - name: NOTION_API_TOKEN
               valueFrom:
                 secretKeyRef:
@@ -82,22 +62,16 @@ spec:
                 secretKeyRef:
                   name: automation-secrets
                   key: notify_api_token
-            - name: UNIFI_URL
-              value: https://192.168.1.1
             - name: UNIFI_API_KEY
               valueFrom:
                 secretKeyRef:
                   name: automation-secrets
                   key: unifi_api_key
-            - name: SOLAR_URL
-              value: https://192.168.1.235
             - name: SOLAR_PASSWORD
               valueFrom:
                 secretKeyRef:
                   name: automation-secrets
                   key: solar_password
-            - name: BACKUP_URL
-              value: https://192.168.1.13:8007
             - name: BACKUP_TOKEN
               valueFrom:
                 secretKeyRef:
@@ -106,18 +80,6 @@ spec:
             # Self-signed certificates of the router, solar monitor and backup server.
             - name: NODE_EXTRA_CA_CERTS
               value: /etc/hub/device-certs.pem
-            - name: THERMOSTAT_HOST
-              value: "192.168.1.183"
-            - name: THERMOSTAT_PORT
-              value: "80"
-            - name: THERMOSTAT_DEVICE_ID
-              value: "F0:E0:77:E2:CF:3E"
-            - name: THERMOSTAT_PAIRING_FILE
-              value: /data/homekit-thermostat.json
-            - name: SCENT_AUTOMATION_FILE
-              value: /data/scent-automation.json
-            - name: DIFFUSER_MAC
-              value: "E0:24:01:B3:70:12"
           resources:
             requests:
               cpu: "10m"
@@ -148,7 +110,7 @@ spec:
               mountPath: /data
             - name: tmp
               mountPath: /tmp
-            - name: device-certs
+            - name: config
               mountPath: /etc/hub
               readOnly: true
       volumes:
@@ -157,6 +119,6 @@ spec:
             claimName: hub-data-pvc-lp
         - name: tmp
           emptyDir: {}
-        - name: device-certs
+        - name: config
           configMap:
-            name: hub-device-certs
+            name: hub-config

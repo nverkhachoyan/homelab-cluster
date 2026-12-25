@@ -9,7 +9,7 @@
     set -euo pipefail
     staging=$(mktemp -d)
     trap 'rm -rf "$staging"' EXIT
-    "{{ playbook_dir }}/../../apps/hub/apps/ble-bridge/scripts/bundle.sh" "$staging/bundle"
+    "{{ playbook_dir }}/../../apps/hub/plugins/vangogh-diffuser/bridge/scripts/bundle.sh" "$staging/bundle"
     mkdir -p "$(dirname "{{ ble_bridge_archive }}")"
     tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner \
       -C "$staging/bundle" -c . | gzip -n > "{{ ble_bridge_archive }}"

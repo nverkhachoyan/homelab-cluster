@@ -1,4 +1,5 @@
 ble_bridge_dir: /opt/ble-bridge
+ble_bridge_diffuser_mac: "E0:24:01:B3:70:12"
 ble_bridge_mqtt_url: mqtt://192.168.1.21:31883
 ble_bridge_mqtt_password: "{{ lookup('ansible.builtin.env', 'MQTT_HUB_PASSWORD') }}"
 ble_bridge_archive: "{{ playbook_dir }}/.cache/ble-bridge.tar.gz"

@@ -1,11 +1,35 @@
 {
   "name": "homelab-hub",
+  "version": "0.2.0",
   "private": true,
+  "type": "module",
   "packageManager": "pnpm@12.28.0",
   "scripts": {
-    "dev": "pnpm --filter @hub/api dev",
-    "build": "pnpm -r build",
-    "test": "pnpm -r test",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "tsc -p tsconfig.server.json --noEmit && tsc -p tsconfig.web.json",
+    "build": "tsc -p tsconfig.server.json && vite build",
+    "test": "tsc -p tsconfig.server.json && node --test \"dist/server/**/*.test.js\" \"dist/plugins/**/*.test.js\"",
+    "dev:web": "vite",
+    "start": "node dist/server/index.js"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.14.2",
+    "alexa-remote2": "^8.2.1",
+    "hap-controller": "^0.10.2",
+    "hono": "^4.7.10",
+    "jose": "^6.0.11",
+    "mqtt": "^5.13.0",
+    "yaml": "^2.8.0",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.29",
+    "@types/react": "^19.1.2",
+    "@types/react-dom": "^19.1.2",
+    "@vitejs/plugin-react": "^4.4.1",
+    "lucide-react": "^0.511.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
   }
 }

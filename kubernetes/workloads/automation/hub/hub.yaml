@@ -1,0 +1,59 @@
+title: Homelab Hub
+apiToken: ${NOTIFY_API_TOKEN}
+quietHours: "22-8"
+
+links:
+  - { label: Jellyfin, url: https://tv.nverk.me }
+  - { label: Requests, url: https://requests.nverk.me }
+  - { label: Radarr, url: https://radarr.nverk.me }
+  - { label: Sonarr, url: https://sonarr.nverk.me }
+  - { label: Prowlarr, url: https://prowlarr.nverk.me }
+
+mqtt:
+  url: mqtt://mosquitto:1883
+  username: hub
+  password: ${MQTT_PASSWORD}
+
+cloudflareAccess:
+  teamDomain: nverk.cloudflareaccess.com
+  audience: 402f712ea5ec848cfd490f771b731094e82bc1458a47f931206659ad6d1daf8e
+
+plugins:
+  notion-tasks:
+    databaseId: 2760f4bc-1b52-806b-9055-e46a94a8b5cc
+    token: ${NOTION_API_TOKEN}
+
+  media:
+    jellyfin:
+      url: http://jellyfin-service.media.svc.cluster.local:8096
+      apiKey: ${JELLYFIN_API_KEY}
+    realDebridToken: ${REALDEBRID_API_TOKEN}
+
+  homekit-thermostat:
+    name: Honeywell T5/T6
+    host: 192.168.1.183
+    deviceId: "F0:E0:77:E2:CF:3E"
+
+  vangogh-diffuser:
+    name: Vangogh 2.0
+
+  alexa:
+    defaultDevice: Nver's Echo
+
+  frigate:
+    doorbell: { camera: doorbell, label: doorbell }
+
+  unifi:
+    url: https://192.168.1.1
+    apiKey: ${UNIFI_API_KEY}
+
+  sunpower:
+    url: https://192.168.1.235
+    password: ${SOLAR_PASSWORD}
+
+  proxmox-backup:
+    url: https://192.168.1.13:8007
+    certificateName: athena.lan
+    datastore: main
+    tokenId: hub@pbs!hub
+    tokenSecret: ${BACKUP_TOKEN}

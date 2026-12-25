@@ -1,0 +1,20 @@
+{
+  "name": "ble-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "tsc -p tsconfig.json && node --test \"dist/**/*.test.js\"",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "mqtt": "^5.13.0",
+    "node-ble": "^1.11.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.29",
+    "typescript": "^5.8.3"
+  }
+}

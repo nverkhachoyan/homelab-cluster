@@ -215,7 +215,7 @@ here does.
 
 ### `ble_bridge`
 
-Runs the attic diffuser's Bluetooth to MQTT bridge (`apps/hub/apps/ble-bridge`)
+Runs the attic diffuser's Bluetooth to MQTT bridge (`apps/hub/plugins/vangogh-diffuser/bridge`)
 as a systemd service. It has its own playbook, so `site.yml` doesn't start it.
 Needs `pnpm` locally and `MQTT_HUB_PASSWORD` from `.env`.
 

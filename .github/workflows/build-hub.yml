@@ -59,7 +59,7 @@ jobs:
       - uses: docker/build-push-action@v6
         with:
           context: apps/hub
-          file: apps/hub/apps/api/Dockerfile
+          file: apps/hub/Dockerfile
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

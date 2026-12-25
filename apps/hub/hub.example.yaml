@@ -1,0 +1,30 @@
+# Copy to hub.yaml. ${NAME} is replaced by an environment variable, so secrets stay out of this file.
+title: Homelab Hub
+port: 8080
+dataDir: ./data
+apiToken: ${HUB_API_TOKEN}
+quietHours: "22-8"
+
+links:
+  - { label: Jellyfin, url: https://jellyfin.example.com }
+
+# Needed by the frigate and vangogh-diffuser plugins.
+mqtt:
+  url: mqtt://localhost:1883
+  username: hub
+  password: ${MQTT_PASSWORD}
+
+# Optional: accept browser sign-ins from Cloudflare Access.
+# cloudflareAccess:
+#   teamDomain: example.cloudflareaccess.com
+#   audience: your-application-audience-tag
+
+# A plugin runs only if it is listed here. Cards appear in this order.
+plugins:
+  media:
+    jellyfin:
+      url: http://localhost:8096
+      apiKey: ${JELLYFIN_API_KEY}
+
+  frigate:
+    doorbell: { camera: doorbell, label: doorbell }

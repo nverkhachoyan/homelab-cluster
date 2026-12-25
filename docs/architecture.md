@@ -27,19 +27,20 @@ Real-Debrid-only streaming pipeline—no local torrenting or NFS:
 ### Automation (`namespace: automation`)
 - **Mosquitto**: Authenticated MQTT broker (`mosquitto:1883` in-cluster, `NodePort 31883` at `192.168.1.21:31883` for Frigate).
 - **`homelab-hub`** (`apps/hub`): Node 24 + TypeScript + Hono API (`ghcr.io/nverkhachoyan/homelab-hub`, auto-built via `.github/workflows/build-hub.yml`):
-  - Serves `notify.nverk.me` (`/speak`, `/announce`, `/mcp`, quiet hours `22-8`) and `hub.nverk.me` (`/api/status`, `/api/events`, `/api/alexa/devices`).
+  - A small core loads plugins from `apps/hub/plugins/`. `kubernetes/workloads/automation/hub/hub.yaml` lists the enabled plugins and their settings; secrets come from `automation-secrets`. See `apps/hub/README.md`.
+  - Serves `notify.nverk.me` (`/speak`, `/announce`, `/mcp`, quiet hours `22-8`) and `hub.nverk.me` (dashboard, `/api/status`, `/api/plugins/<id>/…`).
   - Uses `alexa-remote2` with a persisted cookie (`/data/alexa-auth.json`) for Echo TTS/announcements and Alexa-paired smarthome discovery.
   - Subscribes to `frigate/events` on Mosquitto to announce front doorbell rings on the Echo, and keeps the latest `frigate/+/+/snapshot` images in memory for the dashboard.
   - Controls the Honeywell thermostat over HomeKit and sends the attic diffuser a scent burst when heating or cooling starts. The cooldown starts only after the bridge confirms the burst.
-  - Records every thermostat mode, target and on/off change, and whether the hub requested it, in `/data/thermostat-history.json`.
+  - Records every thermostat mode, target and on/off change, and whether the hub requested it, in `/data/homekit-thermostat-history.json`.
   - Reads internet, traffic and device-count stats from the Dream Router's local API (`UNIFI_API_KEY`); it never changes router settings.
-  - Reads the SunPower PVS6 solar monitor every 5 minutes and keeps daily totals plus 3 days of samples in `/data/solar-history.json`. The PVS6 address is a DHCP lease, so it needs a fixed IP in UniFi.
+  - Reads the SunPower PVS6 solar monitor every 5 minutes and keeps daily totals plus 3 days of samples in `/data/sunpower-history.json`. The PVS6 has a fixed IP (`192.168.1.235`) in UniFi.
   - Shows backup status with a token that can only list backups, and warns when a VM has had no backup for 36 hours.
   - Trusts only the certificates in `kubernetes/workloads/automation/hub/device-certs.pem` for the router, PVS6 and backup server. Update that file when one of them changes.
-- **`ble-bridge`** (`apps/hub/apps/ble-bridge`): Runs outside the cluster, on one machine within Bluetooth range of the diffuser.
+- **`ble-bridge`** (`apps/hub/plugins/vangogh-diffuser/bridge`): Runs outside the cluster, on one machine within Bluetooth range of the diffuser.
   - Topics: `diffuser/vangogh/cmd` (commands), `diffuser/vangogh/state` (retained state and last command result), `diffuser/vangogh/bridge` (retained `online`/`offline`, set to `offline` by the broker if the bridge disappears).
   - Bursts are saved to disk, so a restart still turns the diffuser off on time; a failed auto-off is retried until it works.
-  - `hal9000`: `apps/hub/apps/ble-bridge/scripts/install-user-service.sh` installs or updates a systemd user service. It runs only while that user is logged in.
+  - `hal9000`: `apps/hub/plugins/vangogh-diffuser/bridge/scripts/install-user-service.sh` installs or updates a systemd user service. It runs only while that user is logged in.
   - `athena`: the `ble_bridge` Ansible role, once an antenna reaches the attic. Stop the `hal9000` service first; two bridges would both act on every command.
 
 ## Storage (`k3s-server-01`)

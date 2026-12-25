@@ -8,6 +8,7 @@ resources:
   - ingress.yaml
 
 configMapGenerator:
-  - name: hub-device-certs
+  - name: hub-config
     files:
+      - hub.yaml
       - device-certs.pem
