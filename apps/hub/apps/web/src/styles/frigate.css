@@ -1,0 +1,31 @@
+.snapshot-strip {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 132px;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.snapshot {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--text);
+  text-decoration: none;
+  font-size: 0.76rem;
+}
+
+.snapshot img {
+  width: 100%;
+  height: 99px;
+  object-fit: cover;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.snapshot-label {
+  font-weight: 600;
+  text-transform: capitalize;
+}

@@ -1,9 +1,10 @@
 import type {
-  AlexaDevice,
+  AlexaDevicesResponse,
   ClimateStatus,
   CreateTaskRequest,
   DiffuserAction,
-  FrigateEventSummary,
+  FrigateActivity,
+  FrigateSnapshotSummary,
   HubStatus,
   MediaStatus,
   NotificationLogEntry,
@@ -11,7 +12,6 @@ import type {
   NotifyMode,
   NotifyResponse,
   ScentAutomationConfig,
-  SmarthomeEntity,
   TasksResponse,
   ThermostatControlRequest,
   ThermostatStatus,
@@ -33,15 +33,19 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return data;
 }
 
+export function snapshotUrl({ camera, label, version }: FrigateSnapshotSummary): string {
+  const path = [camera, label].map(encodeURIComponent).join("/");
+  return `/api/frigate/snapshots/${path}?v=${version}`;
+}
+
 export const api = {
   getStatus: () => request<HubStatus>("/api/status"),
   getMedia: () => request<MediaStatus>("/api/media"),
   triggerScan: () => request<{ status: string }>("/api/media/scan", { method: "POST" }),
-  getEvents: () => request<{ events: FrigateEventSummary[] }>("/api/events"),
+  getFrigateActivity: () => request<FrigateActivity>("/api/events"),
   getNotifications: () =>
     request<{ notifications: NotificationLogEntry[] }>("/api/notifications"),
-  getAlexaDevices: () =>
-    request<{ devices: AlexaDevice[]; smarthome: SmarthomeEntity[] }>("/api/alexa/devices"),
+  getAlexaDevices: () => request<AlexaDevicesResponse>("/api/alexa/devices"),
   setSmarthomePower: (entityId: string, action: "turnOn" | "turnOff") =>
     request<{ status: string }>("/api/alexa/smarthome", {
       method: "POST",
@@ -70,7 +74,7 @@ export const api = {
       body: JSON.stringify(body),
     }),
   controlDiffuser: (action: DiffuserAction, durationSeconds?: number) =>
-    request<{ status: string }>("/api/diffuser", {
+    request<{ status: string; id: string }>("/api/diffuser", {
       method: "POST",
       body: JSON.stringify({ action, durationSeconds }),
     }),
