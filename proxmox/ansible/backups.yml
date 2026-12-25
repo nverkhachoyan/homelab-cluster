@@ -1,0 +1,11 @@
+- name: Run the backup server
+  hosts: backup_server
+  gather_facts: false
+  roles:
+    - backup_server
+
+- name: Back up the VMs every night
+  hosts: backup_client
+  gather_facts: false
+  roles:
+    - backup_client

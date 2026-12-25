@@ -1,0 +1,8 @@
+backup_server_volume_size: 110G
+backup_server_path: /mnt/backups
+backup_server_datastore: main
+backup_server_token_dir: /root/backup-tokens
+# The hub's account can list backups but not read or change them.
+backup_server_accounts:
+  - { user: backup@pbs, token: pve, role: DatastoreBackup }
+  - { user: hub@pbs, token: hub, role: DatastoreAudit }

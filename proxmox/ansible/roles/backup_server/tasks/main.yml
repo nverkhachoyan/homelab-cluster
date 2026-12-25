@@ -1,0 +1,103 @@
+- name: Add the Proxmox Backup Server repository
+  ansible.builtin.copy:
+    dest: /etc/apt/sources.list.d/pbs.sources
+    mode: "0644"
+    content: |
+      Types: deb
+      URIs: http://download.proxmox.com/debian/pbs
+      Suites: trixie
+      Components: pbs-no-subscription
+      Signed-By: /usr/share/keyrings/proxmox-archive-keyring.gpg
+  register: backup_server_repo
+
+- name: Install Proxmox Backup Server
+  ansible.builtin.apt:
+    name: proxmox-backup-server
+    state: present
+    install_recommends: false
+    update_cache: "{{ backup_server_repo is changed }}"
+
+# A separate volume, so backups can't fill the node's system disk.
+- name: Create the backup volume
+  ansible.builtin.command: >-
+    lvcreate --yes --virtualsize {{ backup_server_volume_size }}
+    --thinpool pve/data --name backups
+  args:
+    creates: /dev/pve/backups
+
+- name: Check the backup volume for a filesystem
+  ansible.builtin.command: blkid -p -o value -s TYPE /dev/pve/backups
+  register: backup_server_fs
+  changed_when: false
+  failed_when: backup_server_fs.rc not in [0, 2]
+
+- name: Format the backup volume
+  ansible.builtin.command: mkfs.ext4 -m 0 -L backups /dev/pve/backups
+  when: backup_server_fs.rc == 2
+  changed_when: true
+
+- name: Create the mount point
+  ansible.builtin.file:
+    path: "{{ backup_server_path }}"
+    state: directory
+    mode: "0755"
+
+- name: Mount the backup volume at boot
+  ansible.builtin.lineinfile:
+    path: /etc/fstab
+    regexp: "^LABEL=backups\\s"
+    line: "LABEL=backups {{ backup_server_path }} ext4 defaults,noatime,discard,nofail 0 2"
+
+- name: Check whether the backup volume is mounted
+  ansible.builtin.command: mountpoint -q {{ backup_server_path }}
+  register: backup_server_mounted
+  changed_when: false
+  failed_when: false
+
+- name: Mount the backup volume
+  ansible.builtin.command: mount {{ backup_server_path }}
+  when: backup_server_mounted.rc != 0
+  changed_when: true
+
+- name: Create the datastore, prune, verify and account settings
+  ansible.builtin.shell: |
+    set -euo pipefail
+    umask 077
+    pbm=proxmox-backup-manager
+    store={{ backup_server_datastore }}
+    has() { "$pbm" "$1" list --output-format json | grep -qF "\"$2\""; }
+
+    has datastore "$store" || {
+      "$pbm" datastore create "$store" {{ backup_server_path }}/datastore --gc-schedule 05:00
+      echo changed
+    }
+    has prune-job keep-recent || {
+      "$pbm" prune-job create keep-recent --store "$store" --schedule 04:30 \
+        --keep-daily 7 --keep-weekly 4 --keep-monthly 3
+      echo changed
+    }
+    has verify-job weekly || {
+      "$pbm" verify-job create weekly --store "$store" --schedule 'sun 06:00' \
+        --ignore-verified true --outdated-after 30
+      echo changed
+    }
+    mkdir -p {{ backup_server_token_dir }}
+    {% for account in backup_server_accounts %}
+    has user {{ account.user }} || {
+      "$pbm" user create {{ account.user }}
+      echo changed
+    }
+    [ -s {{ backup_server_token_dir }}/{{ account.token }} ] || {
+      "$pbm" user generate-token {{ account.user }} {{ account.token }} \
+        | grep -oE '[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}' \
+        > {{ backup_server_token_dir }}/{{ account.token }}
+      echo changed
+    }
+    for id in '{{ account.user }}' '{{ account.user }}!{{ account.token }}'; do
+      "$pbm" acl update "/datastore/$store" {{ account.role }} --auth-id "$id"
+    done
+    {% endfor %}
+  args:
+    executable: /bin/bash
+  register: backup_server_config
+  changed_when: "'changed' in backup_server_config.stdout_lines"

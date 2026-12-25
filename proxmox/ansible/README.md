@@ -231,3 +231,12 @@ Then stop the current bridge and deploy:
 systemctl --user disable --now ble-bridge   # on hal9000
 uvx --from ansible-core ansible-playbook ble_bridge.yml
 ```
+
+### `backup_server` (athena) and `backup_client` (zeus)
+
+Run by `backups.yml`. The first installs Proxmox Backup Server with its own
+volume; the second adds it to the cluster and schedules the nightly job. To back
+up another VM, add its ID to `backup_client_vms`.
+
+Access tokens are created once and stay in `athena:/root/backup-tokens/`. The
+`hub` token can only list backups; copy it to `BACKUP_TOKEN` in `.env`.

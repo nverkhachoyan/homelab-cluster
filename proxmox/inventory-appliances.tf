@@ -21,8 +21,9 @@ locals {
         # Downloaded to poseidon by hand and checked against Debian's SHA512SUMS;
         # the API token can't download images (needs Sys.Modify).
         { interface = "scsi0", size = 20, discard = "on", iothread = true, ssd = true, import_from = "local:import/debian-13-generic-amd64-20261217-2695.qcow2" },
-        # Recordings. Sized so poseidon's 141 GB thin pool isn't overcommitted.
-        { interface = "scsi1", size = 86, discard = "on", iothread = true, ssd = true },
+        # Recordings. Sized so poseidon's 141 GB thin pool isn't overcommitted,
+        # and left out of the nightly backups.
+        { interface = "scsi1", size = 86, backup = false, discard = "on", iothread = true, ssd = true },
       ]
       network_devices = [
         { bridge = "vmbr0", firewall = true, mac_address = "BC:24:11:F4:16:A7", model = "virtio" },

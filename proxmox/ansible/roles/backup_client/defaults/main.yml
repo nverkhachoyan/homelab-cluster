@@ -1,0 +1,7 @@
+backup_client_server: 192.168.1.13
+backup_client_storage: athena-backups
+backup_client_datastore: main
+backup_client_job: nightly
+backup_client_schedule: "02:30"
+# k3s-server-01, akademos, frigate
+backup_client_vms: [100, 101, 104]

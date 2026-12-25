@@ -1,0 +1,58 @@
+- name: Read the backup token
+  ansible.builtin.slurp:
+    src: /root/backup-tokens/pve
+  delegate_to: "{{ groups['backup_server'][0] }}"
+  register: backup_client_token
+  no_log: true
+
+- name: Read the backup server's certificate fingerprint
+  ansible.builtin.shell: >-
+    set -o pipefail;
+    proxmox-backup-manager cert info | sed -n 's/^Fingerprint (sha256): //p'
+  args:
+    executable: /bin/bash
+  delegate_to: "{{ groups['backup_server'][0] }}"
+  register: backup_client_fingerprint
+  changed_when: false
+
+- name: Check the cluster's backup settings
+  ansible.builtin.shell: |
+    pvesh get /storage/{{ backup_client_storage }} >/dev/null 2>&1 && echo storage
+    pvesh get /cluster/backup/{{ backup_client_job }} >/dev/null 2>&1 && echo job
+    true
+  register: backup_client_state
+  changed_when: false
+
+- name: Add the backup server as storage
+  ansible.builtin.command:
+    argv:
+      - pvesm
+      - add
+      - pbs
+      - "{{ backup_client_storage }}"
+      - --server
+      - "{{ backup_client_server }}"
+      - --datastore
+      - "{{ backup_client_datastore }}"
+      - --username
+      - backup@pbs!pve
+      - --password
+      - "{{ backup_client_token.content | b64decode | trim }}"
+      - --fingerprint
+      - "{{ backup_client_fingerprint.stdout }}"
+  when: "'storage' not in backup_client_state.stdout_lines"
+  changed_when: true
+  no_log: true
+
+- name: Schedule the nightly backup
+  ansible.builtin.command: >-
+    pvesh {{ 'set /cluster/backup/' ~ backup_client_job if 'job' in backup_client_state.stdout_lines
+             else 'create /cluster/backup --id ' ~ backup_client_job }}
+    --schedule {{ backup_client_schedule }}
+    --storage {{ backup_client_storage }}
+    --vmid {{ backup_client_vms | join(',') }}
+    --mode snapshot
+    --prune-backups keep-all=1
+    --notes-template {{ "{{guestname}}" | quote }}
+    --enabled 1
+  changed_when: "'job' not in backup_client_state.stdout_lines"

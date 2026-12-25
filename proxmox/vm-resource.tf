@@ -69,6 +69,7 @@ resource "proxmox_virtual_environment_vm" "vms" {
     for_each = each.value.disks
 
     content {
+      backup       = try(disk.value.backup, null)
       datastore_id = try(disk.value.datastore_id, "local-lvm")
       discard      = try(disk.value.discard, null)
       import_from  = try(disk.value.import_from, null)

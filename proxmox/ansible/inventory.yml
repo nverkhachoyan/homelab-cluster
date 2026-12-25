@@ -38,6 +38,14 @@ all:
     ble_bridge:
       hosts:
         athena:
+    # Stores nightly VM backups; must not be the node that runs k3s.
+    backup_server:
+      hosts:
+        athena:
+    # Any one node: storage and backup jobs apply to the whole cluster.
+    backup_client:
+      hosts:
+        zeus:
     # Guest VMs, configured by their own playbooks rather than site.yml.
     guests:
       hosts:
