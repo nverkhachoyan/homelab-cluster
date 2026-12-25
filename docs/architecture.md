@@ -4,19 +4,19 @@ Compact reference for the cluster layout, workloads, storage, and networking.
 
 ## Infrastructure (Proxmox)
 
-Five-node Proxmox cluster (`zeus`, `apollo`, `athena`, `hera`, `poseidon`) managed via OpenTofu (`proxmox/`) and Ansible (`proxmox/ansible/`):
+Five-node Proxmox cluster (`zeus` `.11`, `poseidon` `.12`, `athena` `.13`, `hera` `.14`, `apollo` `.15` on `192.168.1.0/24`) managed via OpenTofu (`proxmox/`) and Ansible (`proxmox/ansible/`):
 
-- **`zeus`**: `k3s-server-01` (4 vCPU, 16 GB RAM, Intel GVT-g vGPU `i915-GVTg_V5_4` for Quick Sync), `pfsense` (gateway for `10.0.0.0/24` SDN), and NUT UPS server.
-- **`poseidon`**: `frigate` NVR VM (whole-iGPU passthrough for OpenVINO detection, doorbell webhook + face recognition, accessible over Tailscale).
-- **`hera`**: `akademos` general VM.
-- **`apollo`**: `home-assistant` VM (retired and powered off as a temporary fallback).
+- **`zeus` (`192.168.1.11`)**: `k3s-server-01` (`192.168.1.20`, 4 vCPU, 16 GB RAM, Intel GVT-g vGPU `i915-GVTg_V5_4` for Quick Sync), NUT UPS server, and `pfsense` (retired and powered off after moving to the UniFi Dream Router 7).
+- **`poseidon` (`192.168.1.12`)**: `frigate` NVR VM (`192.168.1.21`, whole-iGPU passthrough for OpenVINO detection, doorbell webhook + face recognition, accessible over Tailscale).
+- **`hera` (`192.168.1.14`)**: `akademos` general VM (`192.168.1.22`).
+- **`apollo` (`192.168.1.15`)**: `home-assistant` VM (retired and powered off as a temporary fallback).
 
 ## Kubernetes (`k3s-server-01`)
 
 ### Platform (`kubernetes/platform/`)
 - **Cloudflared**: Wildcard tunnel `*.nverk.me` → `traefik.traefik.svc.cluster.local:80`.
 - **Traefik**: Ingress controller (rendered with Helm via `kubernetes/scripts/render-traefik.sh` because Kustomize's Helm plugin fails with Helm v4).
-- **MetalLB**: L2 pool `10.0.0.140–10.0.0.200` for Traefik LAN access.
+- **MetalLB**: L2 pool `192.168.1.40–192.168.1.49` for Traefik LAN access (`192.168.1.40`).
 - **Intel GPU Plugin**: Exposes `gpu.intel.com/i915` to Jellyfin for Quick Sync transcoding.
 
 ### Media (`namespace: media`)
@@ -25,7 +25,7 @@ Real-Debrid-only streaming pipeline—no local torrenting or NFS:
 - All pods run on `k3s-server-01`; consumers mount `/mnt/debrid` read-only with `HostToContainer` propagation so remounts survive Decypharr restarts.
 
 ### Automation (`namespace: automation`)
-- **Mosquitto**: Authenticated MQTT broker (`mosquitto:1883` in-cluster, `NodePort 31883` over Tailscale at `100.115.227.90:31883` for Frigate).
+- **Mosquitto**: Authenticated MQTT broker (`mosquitto:1883` in-cluster, `NodePort 31883` at `192.168.1.20:31883` for Frigate).
 - **`homelab-hub`** (`apps/hub`): Node 24 + TypeScript + Hono API (`ghcr.io/nverkhachoyan/homelab-hub`, auto-built via `.github/workflows/build-hub.yml`):
   - Serves `notify.nverk.me` (`/speak`, `/announce`, `/mcp`, quiet hours `22-8`) and `hub.nverk.me` (`/api/status`, `/api/events`, `/api/alexa/devices`).
   - Uses `alexa-remote2` with a persisted cookie (`/data/alexa-auth.json`) for Echo TTS/announcements and Alexa-paired smarthome discovery.
@@ -44,5 +44,5 @@ Real-Debrid-only streaming pipeline—no local torrenting or NFS:
 | `requests.nverk.me`, `jellyseerr.nverk.me` | Jellyseerr | Media requests |
 | `radarr.nverk.me`, `sonarr.nverk.me`, `prowlarr.nverk.me` | `*arr` stack | Media management |
 | `notify.nverk.me`, `hub.nverk.me` | `homelab-hub` | Bearer-auth (`NOTIFY_API_TOKEN`) except `/healthz` |
-| `100.115.227.90:31883` (Tailscale) | Mosquitto | Frigate MQTT ingest |
+| `192.168.1.20:31883` (LAN) | Mosquitto | Frigate MQTT ingest |
 | `kubectl -n media port-forward svc/decypharr 8282:8282` | Decypharr | Cluster-internal UI |

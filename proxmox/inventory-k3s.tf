@@ -18,11 +18,11 @@ locals {
         { interface = "scsi1", size = 100, discard = "on", iothread = true, ssd = true },
       ]
       network_devices = [
-        { bridge = proxmox_sdn_vnet.internal_lan.id, mac_address = "BC:24:11:BD:43:33", model = "virtio", mtu = 1450 },
+        { bridge = "vmbr0", mac_address = "BC:24:11:BD:43:33", model = "virtio" },
       ]
       initialization = {
         dns          = { domain = "alligator-rainbow.ts.net", servers = ["1.1.1.1", "1.0.0.1"] }
-        ipv4         = { address = "10.0.0.100/24", gateway = "10.0.0.1" }
+        ipv4         = { address = "192.168.1.20/24", gateway = "192.168.1.1" }
         user_account = { username = "nverk", keys = local.default_ssh_keys_with_comment }
       }
       operating_system = { type = "l26" }

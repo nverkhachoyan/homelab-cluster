@@ -1,6 +1,6 @@
 version: 0.18-0
 
-# Mosquitto broker on k3s (over Tailscale). Frigate retries in the background if it's down.
+# Mosquitto broker on k3s (LAN NodePort). Frigate retries in the background if it's down.
 mqtt:
   enabled: true
   host: {{ frigate_mqtt_host }}

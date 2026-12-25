@@ -65,13 +65,15 @@ locals {
       operating_system = { type = "l26" }
     }
 
+    # Retired after moving to the UniFi Dream Router 7 and putting k3s-server-01
+    # directly on vmbr0; kept powered off for now as a fallback before deleting.
     pfsense = {
       node_name  = "zeus"
       vm_id      = 110
       name       = "pfsense"
       tags       = ["gateway"]
-      on_boot    = true
-      started    = true
+      on_boot    = false
+      started    = false
       bios       = "seabios"
       boot_order = ["ide0", "net0"]
       agent      = { enabled = true }
