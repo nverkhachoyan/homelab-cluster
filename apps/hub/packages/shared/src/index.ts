@@ -127,6 +127,36 @@ export interface NetworkStatus {
   speedtest?: { downloadMbps: number; uploadMbps: number; ranAt: string } | null;
 }
 
+export interface SolarStatus {
+  configured: boolean;
+  online: boolean;
+  error?: string;
+  productionKw: number | null;
+  todayKwh: number | null;
+  lifetimeKwh: number | null;
+  panelCount: number;
+  activePanels: number;
+  updatedAt?: string;
+}
+
+export interface VmBackup {
+  id: string;
+  name: string;
+  count: number;
+  latestAt: string;
+  stale: boolean;
+  failedVerification: boolean;
+}
+
+export interface BackupStatus {
+  configured: boolean;
+  online: boolean;
+  error?: string;
+  vms: VmBackup[];
+  usedBytes: number | null;
+  totalBytes: number | null;
+}
+
 export interface HubStatus {
   status: "ok";
   userEmail?: string;
@@ -143,6 +173,7 @@ export interface HubStatus {
     connected: boolean;
     brokerUrl: string;
   };
+  alerts: HubAlert[];
   recentEventCount: number;
 }
 
@@ -248,7 +279,7 @@ export interface ScentAutomationConfig {
   lastTriggerReason: string | null;
 }
 
-export type HubAlertKind = "bridge-offline" | "low-oil";
+export type HubAlertKind = "bridge-offline" | "low-oil" | "backup";
 
 export interface HubAlert {
   kind: HubAlertKind;
@@ -259,5 +290,4 @@ export interface ClimateStatus {
   thermostat: ThermostatStatus;
   diffuser: DiffuserStatus;
   automation: ScentAutomationConfig;
-  alerts: HubAlert[];
 }

@@ -10,6 +10,7 @@ import { ThermostatPanel } from "./climate/ThermostatPanel";
 interface ClimateCardProps {
   climate: Polled<ClimateStatus>;
   quietHours: string;
+  isLowOnOil: boolean;
 }
 
 function HvacBadge({ thermostat }: { thermostat: ThermostatStatus }) {
@@ -33,7 +34,7 @@ function HvacBadge({ thermostat }: { thermostat: ThermostatStatus }) {
   return <Badge tone="muted">idle</Badge>;
 }
 
-export function ClimateCard({ climate, quietHours }: ClimateCardProps) {
+export function ClimateCard({ climate, quietHours, isLowOnOil }: ClimateCardProps) {
   const { data, error } = climate;
   return (
     <Card
@@ -46,7 +47,7 @@ export function ClimateCard({ climate, quietHours }: ClimateCardProps) {
         <>
           <ThermostatPanel climate={climate} thermostat={data.thermostat} />
           <div className="subsection">
-            <DiffuserPanel climate={climate} data={data} />
+            <DiffuserPanel climate={climate} data={data} isLowOnOil={isLowOnOil} />
             <ScentAutomationPanel
               climate={climate}
               automation={data.automation}

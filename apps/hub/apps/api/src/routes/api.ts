@@ -16,7 +16,9 @@ export function createApiRoutes(
   services: Services,
   startedAtMs: number,
 ): Hono<{ Variables: { userEmail?: string } }> {
-  const { alexa, mqtt, notifier, frigate, network, media, notionTasks } = services;
+  const { alexa, mqtt, notifier, frigate, network, solar, backups, media } =
+    services;
+  const { alerts, notionTasks } = services;
   const app = new Hono<{ Variables: { userEmail?: string } }>();
 
   app.get("/status", (c) => {
@@ -28,6 +30,7 @@ export function createApiRoutes(
       inQuietHours: isInQuietHours(config.quietHours),
       alexa: alexa.getStatus(),
       mqtt: mqtt.getStatus(),
+      alerts: alerts.getAlerts(),
       recentEventCount: frigate.getActivity().events.length,
     };
     return c.json(status);
@@ -82,6 +85,10 @@ export function createApiRoutes(
   app.get("/network", async (c) => {
     return c.json(await network.getStatus());
   });
+
+  app.get("/solar", (c) => c.json(solar.getStatus()));
+
+  app.get("/backups", (c) => c.json(backups.getStatus()));
 
   app.get("/media", async (c) => {
     const status = await media.getStatus();

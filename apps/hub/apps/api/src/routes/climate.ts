@@ -7,8 +7,7 @@ import { ValidationError, parseDiffuserCommand, parseThermostatRequest } from ".
 export function createClimateRoutes({
   thermostat,
   diffuser,
-  alerts,
-}: Pick<Services, "thermostat" | "diffuser" | "alerts">): Hono {
+}: Pick<Services, "thermostat" | "diffuser">): Hono {
   const app = new Hono();
 
   app.onError((err, c) =>
@@ -20,7 +19,6 @@ export function createClimateRoutes({
       thermostat: thermostat.getStatus(),
       diffuser: diffuser.getStatus(),
       automation: diffuser.getAutomation(),
-      alerts: alerts.getAlerts(),
     };
     return c.json(data);
   });

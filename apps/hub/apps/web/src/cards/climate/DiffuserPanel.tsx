@@ -13,6 +13,7 @@ const CONFIRM_TIMEOUT_MS = 150_000;
 interface DiffuserPanelProps {
   climate: Polled<ClimateStatus>;
   data: ClimateStatus;
+  isLowOnOil: boolean;
 }
 
 function describeDiffuser(diffuser: DiffuserStatus): string {
@@ -36,7 +37,7 @@ async function waitForConfirmation(id: string, climate: Polled<ClimateStatus>): 
   throw new Error("The diffuser did not confirm the command");
 }
 
-export function DiffuserPanel({ climate, data }: DiffuserPanelProps) {
+export function DiffuserPanel({ climate, data, isLowOnOil }: DiffuserPanelProps) {
   const { diffuser, automation } = data;
   const { busy, run } = useAction();
   const burstEndsAt =
@@ -44,7 +45,6 @@ export function DiffuserPanel({ climate, data }: DiffuserPanelProps) {
       ? Date.parse(diffuser.burstEndsAt)
       : null;
   const now = useNow(burstEndsAt !== null);
-  const isLowOnOil = data.alerts.some((alert) => alert.kind === "low-oil");
   const disabled = busy || !diffuser.bridgeOnline;
 
   const send = (action: DiffuserAction, successText: string) =>

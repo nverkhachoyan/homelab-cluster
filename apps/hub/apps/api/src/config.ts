@@ -32,7 +32,11 @@ export interface Config {
   alertStateFile: string;
   unifiUrl: string;
   unifiApiKey: string;
-  unifiCaCert: string;
+  solarUrl: string;
+  solarPassword: string;
+  solarHistoryFile: string;
+  backupUrl: string;
+  backupToken: string;
 }
 
 function requiredEnv(name: string): string {
@@ -78,6 +82,10 @@ export function loadConfig(): Config {
     alertStateFile: process.env.ALERT_STATE_FILE ?? "/data/alerts.json",
     unifiUrl: (process.env.UNIFI_URL ?? "").trim(),
     unifiApiKey: (process.env.UNIFI_API_KEY ?? "").trim(),
-    unifiCaCert: (process.env.UNIFI_CA_CERT ?? "").trim(),
+    solarUrl: (process.env.SOLAR_URL ?? "").trim(),
+    solarPassword: (process.env.SOLAR_PASSWORD ?? "").trim(),
+    solarHistoryFile: process.env.SOLAR_HISTORY_FILE ?? "/data/solar-history.json",
+    backupUrl: (process.env.BACKUP_URL ?? "").trim(),
+    backupToken: (process.env.BACKUP_TOKEN ?? "").trim(),
   };
 }

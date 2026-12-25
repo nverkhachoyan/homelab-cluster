@@ -89,29 +89,23 @@ spec:
                 secretKeyRef:
                   name: automation-secrets
                   key: unifi_api_key
-            # The router's self-signed public certificate. Replace it if the router generates a new one.
-            - name: UNIFI_CA_CERT
-              value: |
-                -----BEGIN CERTIFICATE-----
-                MIIDNTCCAh2gAwIBAgIJewY7pWKIcIooMA0GCSqGSIb3DQEBCwUAMBYxFDASBgNV
-                BAMTC3VuaWZpLmxvY2FsMB4XDTI1MTIxMzE4MzA0NloXDTI4MDMxNzE4MzA0Nlow
-                FjEUMBIGA1UEAxMLdW5pZmkubG9jYWwwggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAw
-                ggEKAoIBAQCz6zpw3ngKlQrNnyLhdfkHh/BVwwFnIdnvxSNxfFADdYulbZEpO/ko
-                j6gphaMpN3N7ajiPkqzSoC7uoxTzeQU1YsKntycdIQzP5WJjiGoQ/LJJxiUD+DUb
-                DvXIePgd3H4ZFivKi/LbVk488rZCQAnwQ7GdJOyCF7pGf0BTHdhpDKt/QbB0xzL3
-                KZIZRwJVv3FfGKXdIe6glEn03WcnQr+aKJiYdR0JgtBDhuDbjSxaqmxj0dNNyco1
-                epBRXTelfFPzRVi+pcauNUi711XVrZm2eE/3W5CJcYD8MvRnPqxMthAIxvS502OH
-                5TLwobSxewpMXm9vvPkjp8IT2z4X0DRjAgMBAAGjgYUwgYIwCwYDVR0PBAQDAgL0
-                MDEGA1UdJQQqMCgGCCsGAQUFBwMBBggrBgEFBQcDAgYIKwYBBQUHAwMGCCsGAQUF
-                BwMIMEAGA1UdEQQ5MDeCC3VuaWZpLmxvY2Fsgglsb2NhbGhvc3SCBVs6OjFdhwR/
-                AAABhxD+gAAAAAAAAAAAAAAAAAABMA0GCSqGSIb3DQEBCwUAA4IBAQA/mCQUGrma
-                AyDcF7N+NYtf2WY/2lvgGA/EIQ+Af5iIJ2TQoNtr3rmNvSTWMGJ2GgYWMrw0/pMQ
-                By+11BuerICBWVzZGFu0YeIF6xrptV+72B/8b7VtBakWXOUvi2wc3zO+C8AkTAwD
-                ZbKP/6XbVhfmsfT6ogve1DMScMFhSdWgNoPiY7wb5aX7DzEV4D/J69fv7RyOIdPM
-                q9Haeh739EIqfe/78Ad4QDpiPjA7OIKy9mS3hEGJkR9ciDbY+lV9pyFgbvh0cNf3
-                nHNRtG+6qvpBfeWgNzqz1KQ3lcUlUM+COvQoYAVWStHQXQw3cS3vm6eP6+TH2jcn
-                UcvOSRX208fH
-                -----END CERTIFICATE-----
+            - name: SOLAR_URL
+              value: https://192.168.1.250
+            - name: SOLAR_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: automation-secrets
+                  key: solar_password
+            - name: BACKUP_URL
+              value: https://192.168.1.13:8007
+            - name: BACKUP_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: automation-secrets
+                  key: backup_token
+            # Self-signed certificates of the router, solar monitor and backup server.
+            - name: NODE_EXTRA_CA_CERTS
+              value: /etc/hub/device-certs.pem
             - name: THERMOSTAT_HOST
               value: "192.168.1.183"
             - name: THERMOSTAT_PORT
@@ -154,9 +148,15 @@ spec:
               mountPath: /data
             - name: tmp
               mountPath: /tmp
+            - name: device-certs
+              mountPath: /etc/hub
+              readOnly: true
       volumes:
         - name: data
           persistentVolumeClaim:
             claimName: hub-data-pvc-lp
         - name: tmp
           emptyDir: {}
+        - name: device-certs
+          configMap:
+            name: hub-device-certs

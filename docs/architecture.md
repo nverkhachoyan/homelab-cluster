@@ -32,6 +32,9 @@ Real-Debrid-only streaming pipeline—no local torrenting or NFS:
   - Subscribes to `frigate/events` on Mosquitto to announce front doorbell rings on the Echo, and keeps the latest `frigate/+/+/snapshot` images in memory for the dashboard.
   - Controls the Honeywell thermostat over HomeKit and sends the attic diffuser a scent burst when heating or cooling starts. The cooldown starts only after the bridge confirms the burst.
   - Reads internet, traffic and device-count stats from the Dream Router's local API (`UNIFI_API_KEY`); it never changes router settings.
+  - Reads the SunPower PVS6 solar monitor every 5 minutes and keeps daily totals plus 3 days of samples in `/data/solar-history.json`. The PVS6 address is a DHCP lease, so it needs a fixed IP in UniFi.
+  - Shows backup status with a token that can only list backups, and warns when a VM has had no backup for 36 hours.
+  - Trusts only the certificates in `kubernetes/workloads/automation/hub/device-certs.pem` for the router, PVS6 and backup server. Update that file when one of them changes.
 - **`ble-bridge`** (`apps/hub/apps/ble-bridge`): Runs outside the cluster, on one machine within Bluetooth range of the diffuser.
   - Topics: `diffuser/vangogh/cmd` (commands), `diffuser/vangogh/state` (retained state and last command result), `diffuser/vangogh/bridge` (retained `online`/`offline`, set to `offline` by the broker if the bridge disappears).
   - Bursts are saved to disk, so a restart still turns the diffuser off on time; a failed auto-off is retried until it works.
@@ -42,6 +45,13 @@ Real-Debrid-only streaming pipeline—no local torrenting or NFS:
 
 - **32 GB root disk (`/`)**: OS and k3s `local-path-wffc` PVCs for app configs (`jellyfin`, `jellyseerr`, `radarr`, `sonarr`, `prowlarr`, `decypharr`, `hub`).
 - **100 GB data disk (`/mnt/longhorn/`)**: Shared local symlink tree (`/mnt/longhorn/media`, mounted at `/data`), Decypharr read cache (`/mnt/longhorn/decypharr-cache`, 40 GB cap), and Jellyfin transcode cache (`/mnt/longhorn/jellyfin-cache`).
+
+## Backups
+
+Proxmox Backup Server runs on `athena` (`https://192.168.1.13:8007`) with a 110 GB volume, set up by `proxmox/ansible/backups.yml`:
+- `k3s-server-01`, `akademos` and `frigate` are backed up nightly at 02:30; Frigate's recordings disk is excluded.
+- Keeps 7 daily, 4 weekly and 3 monthly backups. Backups are verified every Sunday.
+- To restore, open `athena-backups` in the Proxmox UI, pick a backup and choose Restore (whole VM) or File Restore.
 
 ## Endpoints
 

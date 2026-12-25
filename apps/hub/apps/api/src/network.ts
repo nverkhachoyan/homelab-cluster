@@ -1,12 +1,11 @@
-import https from "node:https";
 import type { NetworkStatus } from "@hub/shared";
 import type { Config } from "./config.js";
 import { errorMessage } from "./errors.js";
+import { getLocalJson } from "./local-https.js";
 
 const HEALTH_PATH = "/proxy/network/api/s/default/stat/health";
-const ROUTER_CERT_NAME = "unifi.local";
+const CERTIFICATE_NAME = "unifi.local";
 const CACHE_TTL_MS = 10_000;
-const TIMEOUT_MS = 5_000;
 
 interface HealthSubsystem {
   subsystem: string;
@@ -99,29 +98,9 @@ export class NetworkService {
   }
 
   private fetchHealth(): Promise<HealthResponse> {
-    return new Promise((resolve, reject) => {
-      const request = https.get(
-        new URL(HEALTH_PATH, this.config.unifiUrl),
-        {
-          headers: { "X-API-KEY": this.config.unifiApiKey, Accept: "application/json" },
-          ca: this.config.unifiCaCert || undefined,
-          servername: ROUTER_CERT_NAME,
-          signal: AbortSignal.timeout(TIMEOUT_MS),
-        },
-        async (response) => {
-          try {
-            const chunks: Buffer[] = [];
-            for await (const chunk of response) chunks.push(chunk as Buffer);
-            if (response.statusCode !== 200) {
-              throw new Error(`UniFi returned HTTP ${response.statusCode}`);
-            }
-            resolve(JSON.parse(Buffer.concat(chunks).toString("utf8")) as HealthResponse);
-          } catch (err) {
-            reject(err);
-          }
-        },
-      );
-      request.on("error", reject);
+    return getLocalJson<HealthResponse>(new URL(HEALTH_PATH, this.config.unifiUrl), {
+      certificateName: CERTIFICATE_NAME,
+      headers: { "X-API-KEY": this.config.unifiApiKey },
     });
   }
 }

@@ -3,6 +3,7 @@
   "compilerOptions": {
     "rootDir": "src",
     "outDir": "dist",
+    "lib": ["ES2024"],
     "paths": {
       "alexa-remote2": ["./src/alexa-remote2.d.ts"]
     }

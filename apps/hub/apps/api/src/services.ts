@@ -1,5 +1,6 @@
 import { AlertService } from "./alerts.js";
 import { AlexaService } from "./alexa.js";
+import { BackupService } from "./backups.js";
 import type { Config } from "./config.js";
 import { DiffuserService } from "./diffuser.js";
 import { FrigateService } from "./frigate.js";
@@ -8,6 +9,7 @@ import { MqttBridge } from "./mqtt.js";
 import { NetworkService } from "./network.js";
 import { Notifier } from "./notifier.js";
 import { NotionTasksService } from "./notion.js";
+import { SolarService } from "./solar.js";
 import { ThermostatService } from "./thermostat.js";
 
 export type Services = ReturnType<typeof createServices>;
@@ -18,7 +20,9 @@ export function createServices(config: Config) {
   const notifier = new Notifier(config, alexa);
   const frigate = new FrigateService(config, mqtt, notifier);
   const diffuser = new DiffuserService(config, mqtt);
-  const alerts = new AlertService(config, diffuser, notifier);
+  const backups = new BackupService(config);
+  const solar = new SolarService(config);
+  const alerts = new AlertService(config, diffuser, backups, notifier);
   const thermostat = new ThermostatService(config);
   const network = new NetworkService(config);
   const media = new MediaService(config);
@@ -29,6 +33,8 @@ export function createServices(config: Config) {
     notifier,
     frigate,
     diffuser,
+    backups,
+    solar,
     alerts,
     thermostat,
     network,
@@ -38,17 +44,22 @@ export function createServices(config: Config) {
 }
 
 export function startServices(services: Services): void {
-  const { alexa, mqtt, frigate, diffuser, alerts, thermostat } = services;
+  const { alexa, mqtt, frigate, diffuser, backups, solar, alerts, thermostat } = services;
   thermostat.onHvacActivated((action) => void diffuser.handleHvacActivated(action));
   alexa.start();
   frigate.start();
   diffuser.start();
   mqtt.start();
   thermostat.start();
+  backups.start();
+  solar.start();
   alerts.start();
 }
 
-export function stopServices({ alerts, thermostat, mqtt, alexa }: Services): void {
+export function stopServices(services: Services): void {
+  const { backups, solar, alerts, thermostat, mqtt, alexa } = services;
+  backups.stop();
+  solar.stop();
   alerts.stop();
   thermostat.stop();
   mqtt.stop();

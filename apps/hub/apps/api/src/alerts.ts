@@ -1,4 +1,5 @@
-import type { DiffuserStatus, HubAlert } from "@hub/shared";
+import type { BackupStatus, DiffuserStatus, HubAlert } from "@hub/shared";
+import type { BackupService } from "./backups.js";
 import type { Config } from "./config.js";
 import type { DiffuserService } from "./diffuser.js";
 import { readJsonFile, writeJsonFile } from "./json-file.js";
@@ -9,7 +10,7 @@ const LOW_OIL_PERCENT = 15;
 const REFILLED_OIL_PERCENT = 25;
 const CHECK_INTERVAL_MS = 5 * 60_000;
 
-export function findAlerts(diffuser: DiffuserStatus): HubAlert[] {
+export function findAlerts(diffuser: DiffuserStatus, backups: BackupStatus): HubAlert[] {
   const alerts: HubAlert[] = [];
   if (!diffuser.bridgeOnline) {
     alerts.push({
@@ -23,6 +24,14 @@ export function findAlerts(diffuser: DiffuserStatus): HubAlert[] {
       message: `The diffuser is low on oil (${diffuser.oilPercent}% left).`,
     });
   }
+  const stale = backups.vms.filter((vm) => vm.stale).map((vm) => vm.name);
+  if (stale.length > 0) {
+    alerts.push({ kind: "backup", message: `No recent backup of ${stale.join(", ")}.` });
+  }
+  const damaged = backups.vms.filter((vm) => vm.failedVerification).map((vm) => vm.name);
+  if (damaged.length > 0) {
+    alerts.push({ kind: "backup", message: `A backup of ${damaged.join(", ")} is damaged.` });
+  }
   return alerts;
 }
 
@@ -33,6 +42,7 @@ export class AlertService {
   constructor(
     private readonly config: Config,
     private readonly diffuser: Pick<DiffuserService, "getStatus">,
+    private readonly backups: Pick<BackupService, "getStatus">,
     private readonly notifier: Pick<Notifier, "send">,
   ) {
     const saved = readJsonFile<{ lowOilAnnounced?: boolean }>(config.alertStateFile);
@@ -48,7 +58,7 @@ export class AlertService {
   }
 
   getAlerts(): HubAlert[] {
-    return findAlerts(this.diffuser.getStatus());
+    return findAlerts(this.diffuser.getStatus(), this.backups.getStatus());
   }
 
   async checkOil(): Promise<void> {

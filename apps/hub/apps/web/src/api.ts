@@ -1,4 +1,5 @@
 import type {
+  BackupStatus,
   AlexaDevicesResponse,
   ClimateStatus,
   CreateTaskRequest,
@@ -13,6 +14,7 @@ import type {
   NotifyMode,
   NotifyResponse,
   ScentAutomationConfig,
+  SolarStatus,
   TasksResponse,
   ThermostatControlRequest,
   ThermostatStatus,
@@ -43,6 +45,8 @@ export const api = {
   getStatus: () => request<HubStatus>("/api/status"),
   getMedia: () => request<MediaStatus>("/api/media"),
   getNetwork: () => request<NetworkStatus>("/api/network"),
+  getSolar: () => request<SolarStatus>("/api/solar"),
+  getBackups: () => request<BackupStatus>("/api/backups"),
   triggerScan: () => request<{ status: string }>("/api/media/scan", { method: "POST" }),
   getFrigateActivity: () => request<FrigateActivity>("/api/events"),
   getNotifications: () =>
