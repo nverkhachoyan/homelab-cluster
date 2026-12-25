@@ -5,4 +5,9 @@ packages:
 injectWorkspacePackages: true
 
 allowBuilds:
+  "@serialport/bindings-cpp": false
+  "@stoprocent/bluetooth-hci-socket": false
+  "@stoprocent/noble": false
   esbuild: true
+  usb: false
+  usocket: false

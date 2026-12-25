@@ -1,6 +1,8 @@
 import type {
   AlexaDevice,
+  ClimateStatus,
   CreateTaskRequest,
+  DiffuserAction,
   FrigateEventSummary,
   HubStatus,
   MediaStatus,
@@ -8,8 +10,11 @@ import type {
   NotionTask,
   NotifyMode,
   NotifyResponse,
+  ScentAutomationConfig,
   SmarthomeEntity,
   TasksResponse,
+  ThermostatControlRequest,
+  ThermostatStatus,
   UpdateTaskRequest,
 } from "@hub/shared";
 
@@ -55,6 +60,22 @@ export const api = {
     }),
   updateTask: (id: string, body: UpdateTaskRequest) =>
     request<{ task: NotionTask }>(`/api/tasks/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
+  getClimate: () => request<ClimateStatus>("/api/climate"),
+  controlThermostat: (body: ThermostatControlRequest) =>
+    request<{ thermostat: ThermostatStatus }>("/api/thermostat", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  controlDiffuser: (action: DiffuserAction, durationSeconds?: number) =>
+    request<{ status: string }>("/api/diffuser", {
+      method: "POST",
+      body: JSON.stringify({ action, durationSeconds }),
+    }),
+  updateScentAutomation: (body: Partial<ScentAutomationConfig>) =>
+    request<{ automation: ScentAutomationConfig }>("/api/diffuser/automation", {
       method: "PATCH",
       body: JSON.stringify(body),
     }),

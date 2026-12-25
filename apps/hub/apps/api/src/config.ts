@@ -23,6 +23,12 @@ export interface Config {
   realDebridApiToken: string;
   notionApiToken: string;
   notionTasksDatabaseId: string;
+  thermostatHost: string;
+  thermostatPort: number;
+  thermostatDeviceId: string;
+  thermostatPairingFile: string;
+  scentAutomationFile: string;
+  diffuserMac: string;
 }
 
 function requiredEnv(name: string): string {
@@ -59,5 +65,11 @@ export function loadConfig(): Config {
     realDebridApiToken: (process.env.REALDEBRID_API_TOKEN ?? "").trim(),
     notionApiToken: (process.env.NOTION_API_TOKEN ?? "").trim(),
     notionTasksDatabaseId: (process.env.NOTION_TASKS_DATABASE_ID ?? "").trim(),
+    thermostatHost: (process.env.THERMOSTAT_HOST ?? "").trim(),
+    thermostatPort: Number(process.env.THERMOSTAT_PORT ?? "80"),
+    thermostatDeviceId: (process.env.THERMOSTAT_DEVICE_ID ?? "").trim(),
+    thermostatPairingFile: process.env.THERMOSTAT_PAIRING_FILE ?? "/data/homekit-thermostat.json",
+    scentAutomationFile: process.env.SCENT_AUTOMATION_FILE ?? "/data/scent-automation.json",
+    diffuserMac: (process.env.DIFFUSER_MAC ?? "E0:24:01:B3:70:12").trim().toUpperCase(),
   };
 }

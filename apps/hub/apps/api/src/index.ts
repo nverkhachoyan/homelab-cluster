@@ -6,11 +6,13 @@ import { Hono } from "hono";
 import { AlexaService } from "./alexa.js";
 import { createAuthenticator } from "./auth.js";
 import { loadConfig } from "./config.js";
+import { DiffuserService } from "./diffuser.js";
 import { MediaService } from "./media.js";
 import { MqttBridge } from "./mqtt.js";
 import { NotionTasksService } from "./notion.js";
 import { createApiRoutes } from "./routes/api.js";
 import { createNotifyRoutes } from "./routes/notify.js";
+import { ThermostatService } from "./thermostat.js";
 
 const config = loadConfig();
 const startedAtMs = Date.now();
@@ -19,10 +21,18 @@ const alexa = new AlexaService(config);
 const mqttBridge = new MqttBridge(config, alexa);
 const media = new MediaService(config);
 const notionTasks = new NotionTasksService(config);
+const thermostat = new ThermostatService(config);
+const diffuser = new DiffuserService(config, mqttBridge);
 const authenticate = createAuthenticator(config);
+
+thermostat.onHvacActivated((action) => {
+  diffuser.handleHvacActivated(action);
+});
 
 alexa.start();
 mqttBridge.start();
+diffuser.start();
+thermostat.start();
 
 const app = new Hono<{ Variables: { userEmail?: string } }>();
 
@@ -45,7 +55,10 @@ app.use("*", async (c, next) => {
 });
 
 app.route("/", createNotifyRoutes(config, alexa, notionTasks));
-app.route("/api", createApiRoutes(config, alexa, mqttBridge, media, notionTasks, startedAtMs));
+app.route(
+  "/api",
+  createApiRoutes(config, alexa, mqttBridge, media, notionTasks, thermostat, diffuser, startedAtMs),
+);
 
 // Serve the compiled React web app when present (built into ./public in Docker).
 const publicRoot = path.resolve(config.publicDir);
@@ -67,6 +80,7 @@ const server = serve({ fetch: app.fetch, port: config.port }, (info) => {
 
 function shutdown(signal: string) {
   console.log(`[hub] received ${signal}, shutting down`);
+  thermostat.stop();
   mqttBridge.stop();
   alexa.stop();
   server.close(() => process.exit(0));

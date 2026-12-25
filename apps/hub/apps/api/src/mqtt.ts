@@ -19,6 +19,7 @@ export class MqttBridge {
   private client?: MqttClient;
   private connected = false;
   private recentEvents: FrigateEventSummary[] = [];
+  private topicHandlers = new Map<string, Array<(payload: string) => void>>();
 
   constructor(
     private readonly config: Config,
@@ -47,9 +48,12 @@ export class MqttBridge {
     this.client.on("connect", () => {
       this.connected = true;
       console.log(`[mqtt] connected to ${this.config.mqttUrl}`);
-      this.client?.subscribe("frigate/events", (err) => {
-        if (err) console.error("[mqtt] subscribe error:", err.message);
-      });
+      const topics = ["frigate/events", ...this.topicHandlers.keys()];
+      for (const topic of topics) {
+        this.client?.subscribe(topic, (err) => {
+          if (err) console.error(`[mqtt] subscribe ${topic} error:`, err.message);
+        });
+      }
     });
 
     this.client.on("close", () => {
@@ -62,9 +66,41 @@ export class MqttBridge {
     });
 
     this.client.on("message", (topic, payload) => {
-      if (topic !== "frigate/events") return;
-      void this.handleFrigateEvent(payload.toString("utf8"));
+      const raw = payload.toString("utf8");
+      if (topic === "frigate/events") {
+        void this.handleFrigateEvent(raw);
+        return;
+      }
+      const handlers = this.topicHandlers.get(topic);
+      if (handlers) {
+        for (const fn of handlers) {
+          try {
+            fn(raw);
+          } catch (err) {
+            console.error(`[mqtt] handler error for ${topic}:`, err);
+          }
+        }
+      }
     });
+  }
+
+  onTopic(topic: string, handler: (payload: string) => void): void {
+    const list = this.topicHandlers.get(topic) ?? [];
+    list.push(handler);
+    this.topicHandlers.set(topic, list);
+    if (this.connected) {
+      this.client?.subscribe(topic, (err) => {
+        if (err) console.error(`[mqtt] subscribe ${topic} error:`, err.message);
+      });
+    }
+  }
+
+  publish(topic: string, payload: unknown, retain = false): void {
+    if (!this.client || !this.connected) {
+      throw new Error("MQTT broker is not connected");
+    }
+    const body = typeof payload === "string" ? payload : JSON.stringify(payload);
+    this.client.publish(topic, body, { retain, qos: 1 });
   }
 
   stop(): void {

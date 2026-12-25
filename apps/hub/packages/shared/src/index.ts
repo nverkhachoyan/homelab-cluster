@@ -143,3 +143,62 @@ export interface UpdateTaskRequest {
   status?: TaskStatus;
   priority?: TaskPriority | null;
 }
+
+export type HvacMode = "off" | "heat" | "cool" | "auto";
+export type HvacAction = "idle" | "heating" | "cooling";
+
+export interface ThermostatStatus {
+  configured: boolean;
+  online: boolean;
+  name: string;
+  host: string;
+  currentTempF: number | null;
+  targetTempF: number | null;
+  mode: HvacMode;
+  action: HvacAction;
+  updatedAt?: string;
+  error?: string;
+}
+
+export interface ThermostatControlRequest {
+  mode?: HvacMode;
+  targetTempF?: number;
+}
+
+export interface DiffuserStatus {
+  online: boolean;
+  name: string;
+  mac: string;
+  power: boolean | null;
+  fan: boolean | null;
+  oilPercent: number | null;
+  pcbaVersion?: string;
+  firmwareVersion?: string;
+  burstActive: boolean;
+  burstEndsAt?: string | null;
+  bridgeHost?: string;
+  updatedAt?: string;
+  error?: string;
+}
+
+export type DiffuserAction = "on" | "off" | "burst" | "refresh";
+
+export interface DiffuserCommandRequest {
+  action: DiffuserAction;
+  durationSeconds?: number;
+}
+
+export interface ScentAutomationConfig {
+  enabled: boolean;
+  burstSeconds: number;
+  cooldownMinutes: number;
+  respectQuietHours: boolean;
+  lastTriggeredAt: string | null;
+  lastTriggerReason: string | null;
+}
+
+export interface ClimateStatus {
+  thermostat: ThermostatStatus;
+  diffuser: DiffuserStatus;
+  automation: ScentAutomationConfig;
+}

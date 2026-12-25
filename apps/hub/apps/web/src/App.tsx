@@ -6,10 +6,13 @@ import {
   Check,
   CheckSquare,
   Cloud,
+  Droplets,
   ExternalLink,
   Film,
+  Flame,
   Lightbulb,
   Megaphone,
+  Minus,
   Moon,
   Play,
   Plug,
@@ -19,18 +22,25 @@ import {
   RefreshCw,
   Send,
   ShieldCheck,
+  Snowflake,
+  Thermometer,
   Tv,
   Volume2,
+  Wind,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import type {
   AlexaDevice,
+  ClimateStatus,
+  DiffuserAction,
   FrigateEventSummary,
   HubStatus,
+  HvacMode,
   MediaStatus,
   NotificationLogEntry,
   NotionTask,
   NotifyMode,
+  ScentAutomationConfig,
   SmarthomeEntity,
   TaskPriority,
   TasksResponse,
@@ -70,6 +80,8 @@ export function App() {
   const [devices, setDevices] = useState<AlexaDevice[]>([]);
   const [smarthome, setSmarthome] = useState<SmarthomeEntity[]>([]);
   const [tasksData, setTasksData] = useState<TasksResponse | null>(null);
+  const [climate, setClimate] = useState<ClimateStatus | null>(null);
+  const [busyClimate, setBusyClimate] = useState(false);
   const [newTaskTitle, setNewTaskTitle] = useState("");
   const [newTaskPriority, setNewTaskPriority] = useState<TaskPriority | "">("Medium");
   const [addingTask, setAddingTask] = useState(false);
@@ -97,13 +109,14 @@ export function App() {
   const loadAll = useCallback(async (isManual = false) => {
     if (isManual) setRefreshing(true);
     try {
-      const [st, med, ev, notif, alexa, tasks] = await Promise.all([
+      const [st, med, ev, notif, alexa, tasks, clim] = await Promise.all([
         api.getStatus(),
         api.getMedia(),
         api.getEvents(),
         api.getNotifications(),
         api.getAlexaDevices(),
         api.getTasks(),
+        api.getClimate().catch(() => null),
       ]);
       setStatus(st);
       setMedia(med);
@@ -112,6 +125,7 @@ export function App() {
       setDevices(alexa.devices);
       setSmarthome(alexa.smarthome);
       setTasksData(tasks);
+      if (clim) setClimate(clim);
       setSelectedDevice((prev) => prev || st.alexa.defaultDevice);
     } catch (err) {
       showToast("err", err instanceof Error ? err.message : "Failed to load status");
@@ -209,6 +223,56 @@ export function App() {
       showToast("err", err instanceof Error ? err.message : "Failed updating task");
     } finally {
       setBusyTaskId(null);
+    }
+  }
+
+  async function handleThermostat(patch: { mode?: HvacMode; targetTempF?: number }) {
+    setBusyClimate(true);
+    try {
+      const res = await api.controlThermostat(patch);
+      setClimate((prev) => (prev ? { ...prev, thermostat: res.thermostat } : prev));
+      showToast(
+        "ok",
+        patch.targetTempF !== undefined
+          ? `Thermostat target set to ${patch.targetTempF}°F`
+          : `Thermostat mode set to ${patch.mode}`,
+      );
+    } catch (err) {
+      showToast("err", err instanceof Error ? err.message : "Thermostat control failed");
+    } finally {
+      setBusyClimate(false);
+    }
+  }
+
+  async function handleDiffuser(action: DiffuserAction, durationSeconds?: number) {
+    setBusyClimate(true);
+    try {
+      await api.controlDiffuser(action, durationSeconds);
+      showToast(
+        "ok",
+        action === "burst"
+          ? `Triggered ${Math.round((durationSeconds ?? climate?.automation.burstSeconds ?? 180) / 60)}m scent burst`
+          : action === "refresh"
+            ? "Refreshing diffuser status…"
+            : `Diffuser turned ${action}`,
+      );
+      window.setTimeout(() => {
+        void api.getClimate().then(setClimate).catch(() => {});
+      }, 3000);
+    } catch (err) {
+      showToast("err", err instanceof Error ? err.message : "Diffuser command failed");
+    } finally {
+      setBusyClimate(false);
+    }
+  }
+
+  async function handleAutomationPatch(patch: Partial<ScentAutomationConfig>) {
+    try {
+      const res = await api.updateScentAutomation(patch);
+      setClimate((prev) => (prev ? { ...prev, automation: res.automation } : prev));
+      showToast("ok", "Updated HVAC scent automation");
+    } catch (err) {
+      showToast("err", err instanceof Error ? err.message : "Failed updating automation");
     }
   }
 
@@ -608,6 +672,197 @@ export function App() {
                 </div>
               ) : (
                 <p className="empty">No announcements sent since last restart.</p>
+              )}
+            </div>
+          </section>
+
+          {/* Climate & Scent */}
+          <section className="card">
+            <div className="card-header">
+              <div className="card-title">
+                <Thermometer size={17} />
+                <h2>Climate &amp; Scent</h2>
+              </div>
+              {climate?.thermostat.online ? (
+                <span
+                  className={`badge ${
+                    climate.thermostat.action === "heating"
+                      ? "warn"
+                      : climate.thermostat.action === "cooling"
+                        ? "ok"
+                        : "muted"
+                  }`}
+                >
+                  {climate.thermostat.action === "heating" && <Flame size={11} />}
+                  {climate.thermostat.action === "cooling" && <Snowflake size={11} />}
+                  {climate.thermostat.action}
+                </span>
+              ) : (
+                <span className="badge muted">
+                  {climate?.thermostat.configured ? "Offline" : "Unpaired"}
+                </span>
+              )}
+            </div>
+
+            <div className="climate-block">
+              <div className="climate-row">
+                <div>
+                  <div className="temp-readout">
+                    {climate?.thermostat.currentTempF != null
+                      ? `${climate.thermostat.currentTempF}°F`
+                      : "—"}
+                  </div>
+                  <div className="control-sub">
+                    {climate?.thermostat.name ?? "Honeywell T5/T6"}
+                    {climate?.thermostat.targetTempF != null
+                      ? ` · Target ${climate.thermostat.targetTempF}°F`
+                      : ""}
+                  </div>
+                </div>
+                {climate?.thermostat.online && climate.thermostat.targetTempF != null && (
+                  <div className="temp-stepper">
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      disabled={busyClimate}
+                      onClick={() =>
+                        void handleThermostat({
+                          targetTempF: (climate.thermostat.targetTempF ?? 72) - 1,
+                        })
+                      }
+                      title="Decrease target temperature"
+                    >
+                      <Minus size={14} />
+                    </button>
+                    <span className="temp-target">{climate.thermostat.targetTempF}°</span>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      disabled={busyClimate}
+                      onClick={() =>
+                        void handleThermostat({
+                          targetTempF: (climate.thermostat.targetTempF ?? 72) + 1,
+                        })
+                      }
+                      title="Increase target temperature"
+                    >
+                      <Plus size={14} />
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {climate?.thermostat.online && (
+                <div className="mode-row">
+                  {(["off", "heat", "cool"] as const).map((m) => (
+                    <button
+                      key={m}
+                      type="button"
+                      className={`seg-btn ${climate.thermostat.mode === m ? "active" : ""}`}
+                      disabled={busyClimate}
+                      onClick={() => void handleThermostat({ mode: m })}
+                    >
+                      {m === "heat" ? "Heat" : m === "cool" ? "Cool" : "Off"}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="subsection">
+              <div className="climate-row">
+                <div className="control-info">
+                  <Wind size={16} className="icon-accent" />
+                  <div>
+                    <div className="control-name">
+                      {climate?.diffuser.name ?? "Vangogh 2.0"}
+                      {climate?.diffuser.burstActive && (
+                        <span className="badge ok" style={{ marginLeft: 8 }}>
+                          Burst active
+                        </span>
+                      )}
+                    </div>
+                    <div className="control-sub">
+                      {climate?.diffuser.online
+                        ? `${climate.diffuser.power ? "On" : "Off"}${
+                            climate.diffuser.oilPercent != null
+                              ? ` · Oil ${climate.diffuser.oilPercent}%`
+                              : ""
+                          }${climate.diffuser.bridgeHost ? ` · via ${climate.diffuser.bridgeHost}` : ""}`
+                        : climate?.diffuser.error || "BLE bridge offline"}
+                    </div>
+                  </div>
+                </div>
+                <div className="power-btns">
+                  <button
+                    type="button"
+                    className="btn-power on"
+                    disabled={busyClimate}
+                    onClick={() =>
+                      void handleDiffuser("burst", climate?.automation.burstSeconds ?? 180)
+                    }
+                    title="Run timed burst"
+                  >
+                    <Droplets size={13} /> Burst
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-power"
+                    disabled={busyClimate}
+                    onClick={() => void handleDiffuser("on")}
+                  >
+                    On
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-power off"
+                    disabled={busyClimate}
+                    onClick={() => void handleDiffuser("off")}
+                  >
+                    Off
+                  </button>
+                </div>
+              </div>
+
+              {climate?.diffuser.oilPercent != null && (
+                <div className="progress-track" title={`Oil remaining: ${climate.diffuser.oilPercent}%`}>
+                  <div
+                    className="progress-fill"
+                    style={{ width: `${Math.max(0, Math.min(100, climate.diffuser.oilPercent))}%` }}
+                  />
+                </div>
+              )}
+
+              {climate?.automation && (
+                <div className="auto-scent-box">
+                  <label className="checkbox-row">
+                    <input
+                      type="checkbox"
+                      checked={climate.automation.enabled}
+                      onChange={(e) =>
+                        void handleAutomationPatch({ enabled: e.target.checked })
+                      }
+                    />
+                    Auto-burst on HVAC heat/cool ({Math.round(climate.automation.burstSeconds / 60)}m
+                    burst, {climate.automation.cooldownMinutes}m cooldown)
+                  </label>
+                  <label className="checkbox-row">
+                    <input
+                      type="checkbox"
+                      checked={climate.automation.respectQuietHours}
+                      onChange={(e) =>
+                        void handleAutomationPatch({ respectQuietHours: e.target.checked })
+                      }
+                    />
+                    Skip during quiet hours ({status?.quietHours || "off"})
+                  </label>
+                  {climate.automation.lastTriggeredAt && (
+                    <div className="control-sub">
+                      Last auto-burst: {climate.automation.lastTriggerReason} ·{" "}
+                      {formatTimeAgo(climate.automation.lastTriggeredAt)}
+                    </div>
+                  )}
+                </div>
               )}
             </div>
           </section>

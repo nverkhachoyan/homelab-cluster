@@ -82,6 +82,18 @@ spec:
                 secretKeyRef:
                   name: automation-secrets
                   key: notify_api_token
+            - name: THERMOSTAT_HOST
+              value: "192.168.1.183"
+            - name: THERMOSTAT_PORT
+              value: "80"
+            - name: THERMOSTAT_DEVICE_ID
+              value: "F0:E0:77:E2:CF:3E"
+            - name: THERMOSTAT_PAIRING_FILE
+              value: /data/homekit-thermostat.json
+            - name: SCENT_AUTOMATION_FILE
+              value: /data/scent-automation.json
+            - name: DIFFUSER_MAC
+              value: "E0:24:01:B3:70:12"
           resources:
             requests:
               cpu: "10m"
