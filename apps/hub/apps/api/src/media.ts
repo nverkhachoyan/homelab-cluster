@@ -27,12 +27,16 @@ export class MediaService {
     }
     const res = await fetch(`${this.config.jellyfinUrl}/Library/Refresh`, {
       method: "POST",
-      headers: { "X-Emby-Token": this.config.jellyfinApiKey },
+      headers: this.jellyfinHeaders(),
       signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) {
       throw new Error(`Jellyfin returned HTTP ${res.status}`);
     }
+  }
+
+  private jellyfinHeaders(): Record<string, string> {
+    return { Authorization: `MediaBrowser Token="${this.config.jellyfinApiKey}"` };
   }
 
   private async getJellyfinStatus(): Promise<MediaStatus["jellyfin"]> {
@@ -47,7 +51,7 @@ export class MediaService {
       };
     }
 
-    const headers = { "X-Emby-Token": this.config.jellyfinApiKey };
+    const headers = this.jellyfinHeaders();
     try {
       const [countsRes, sessionsRes] = await Promise.all([
         fetch(`${this.config.jellyfinUrl}/Items/Counts`, {
