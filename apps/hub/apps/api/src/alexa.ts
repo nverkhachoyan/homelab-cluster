@@ -201,7 +201,11 @@ export class AlexaService {
     const { deviceStates } = await smarthomeResult((callback) =>
       this.alexa.querySmarthomeDevices(entityId, "ENTITY", callback),
     );
-    return parseLightState(deviceStates?.[0]?.capabilityStates ?? []);
+    const state = parseLightState(deviceStates?.[0]?.capabilityStates ?? []);
+    if (Object.values(state).every((value) => value === null)) {
+      throw new Error("The light did not report its settings");
+    }
+    return state;
   }
 
   async notify(mode: NotifyMode, message: string, deviceName?: string): Promise<void> {
