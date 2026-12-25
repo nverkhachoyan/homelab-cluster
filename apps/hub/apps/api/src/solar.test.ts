@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { energyOn, recordDay, type SolarDay } from "./solar-history.js";
-import { parseReading } from "./solar.js";
+import { HttpStatusError } from "./local-https.js";
+import { emptyIfNoMatches, parseReading } from "./solar.js";
 
 const NOW = Date.parse("2026-06-01T20:00:00Z");
 
@@ -50,4 +51,9 @@ test("daily energy needs a reading from the day before", () => {
   assert.equal(energyOn(days, "2026-03-01"), 12);
   days = recordDay(days, "2026-03-04", 150);
   assert.equal(energyOn(days, "2026-03-04"), null);
+});
+
+test("treats a query without matches as empty but keeps other failures", () => {
+  assert.deepEqual(emptyIfNoMatches(new HttpStatusError(400)), []);
+  assert.throws(() => emptyIfNoMatches(new HttpStatusError(500)), /HTTP 500/);
 });

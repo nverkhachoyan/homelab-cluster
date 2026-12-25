@@ -55,7 +55,9 @@ export function SolarCard() {
             </div>
           </div>
           <div className="control-sub">
-            {data.activePanels} of {data.panelCount} panels producing
+            {data.panelCount > 0
+              ? `${data.activePanels} of ${data.panelCount} panels producing`
+              : "No panels reporting yet"}
             {data.updatedAt && ` · Updated ${formatTimeAgo(data.updatedAt)}`}
           </div>
         </>

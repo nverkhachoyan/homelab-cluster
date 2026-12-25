@@ -19,6 +19,7 @@ const MIN_PANEL_OUTPUT_KW = 0.002;
 const PRODUCTION_METER_SUFFIX = "p";
 
 type Variables = Map<string, string>;
+type Variable = { name: string; value: string };
 
 export interface SolarReading {
   productionKw: number | null;
@@ -41,6 +42,12 @@ function listDevices(variables: Variables, kind: "meter" | "inverter"): string[]
     if (name.startsWith(prefix)) devices.add(prefix + name.slice(prefix.length).split("/")[0]);
   }
   return [...devices];
+}
+
+// After a restart at night the monitor knows no panels, and it answers a query without matches with 400.
+export function emptyIfNoMatches(err: unknown): Variable[] {
+  if (err instanceof HttpStatusError && err.status === 400) return [];
+  throw err;
 }
 
 export function parseReading(variables: Variables, nowMs: number): SolarReading {
@@ -137,17 +144,18 @@ export class SolarService {
   }
 
   private async fetchVariables(): Promise<Variables> {
-    const variables: Variables = new Map();
-    for (const match of ["livedata", "meter", "inverter"]) {
-      for (const { name, value } of await this.query(match)) variables.set(name, value);
-    }
-    return variables;
+    const found = [
+      ...(await this.query("livedata")),
+      ...(await this.query("meter")),
+      ...(await this.query("inverter").catch(emptyIfNoMatches)),
+    ];
+    return new Map(found.map(({ name, value }) => [name, value]));
   }
 
-  private async query(match: string): Promise<Array<{ name: string; value: string }>> {
+  private async query(match: string): Promise<Variable[]> {
     const request = async () => {
       this.session ??= await this.login();
-      const response = await getLocalJson<{ values: Array<{ name: string; value: string }> }>(
+      const response = await getLocalJson<{ values: Variable[] }>(
         new URL(`/vars?match=${match}`, this.config.solarUrl),
         { certificateName: CERTIFICATE_NAME, headers: { Cookie: `session=${this.session}` } },
       );
