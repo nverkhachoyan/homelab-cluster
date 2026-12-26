@@ -39,10 +39,10 @@ function toNumber(value: unknown): number | null {
   return typeof value === "number" ? value : null;
 }
 
-/** Matter counts positions in hundredths of a percent. */
-function toPercent(value: unknown): number | null {
+/** Matter counts how closed blinds are, in hundredths of a percent. */
+function toOpenPercent(value: unknown): number | null {
   const hundredths = toNumber(value);
-  return hundredths === null ? null : Math.round(hundredths / 100);
+  return hundredths === null ? null : 100 - Math.round(hundredths / 100);
 }
 
 export class Blinds {
@@ -56,7 +56,7 @@ export class Blinds {
       id: this.id,
       name: options.name,
       online: false,
-      closedPercent: null,
+      openPercent: null,
       targetPercent: null,
       moving: false,
       batteryPercent: null,
@@ -77,13 +77,13 @@ export class Blinds {
   async refresh(): Promise<void> {
     try {
       const values = await this.retry(() => this.read(Object.values(ATTRIBUTES)));
-      const position = toPercent(values[this.path(ATTRIBUTES.position)]);
+      const position = toOpenPercent(values[this.path(ATTRIBUTES.position)]);
       const battery = toNumber(values[this.path(ATTRIBUTES.battery)]);
       this.status = {
         ...this.status,
         online: true,
-        closedPercent: position,
-        targetPercent: toPercent(values[this.path(ATTRIBUTES.target)]),
+        openPercent: position,
+        targetPercent: toOpenPercent(values[this.path(ATTRIBUTES.target)]),
         moving: values[this.path(ATTRIBUTES.moving)] !== 0,
         // Matter counts batteries in half percents.
         batteryPercent: battery === null ? this.status.batteryPercent : Math.round(battery / 2),
@@ -124,8 +124,8 @@ export class Blinds {
       await delay(followIntervalMs);
       if (!isLatest()) return;
       await this.refresh();
-      const { online, moving, closedPercent, targetPercent } = this.status;
-      const arrived = command.action === "stop" || closedPercent === targetPercent;
+      const { online, moving, openPercent, targetPercent } = this.status;
+      const arrived = command.action === "stop" || openPercent === targetPercent;
       if (online && !moving && arrived) return;
       this.status.moving = online && Date.now() < deadline;
     }
@@ -141,7 +141,7 @@ export class Blinds {
         name: COMMAND_NAMES[command.action],
         payload:
           command.action === "position"
-            ? { liftPercent100thsValue: command.closedPercent * 100 }
+            ? { liftPercent100thsValue: (100 - command.openPercent) * 100 }
             : undefined,
       });
     try {

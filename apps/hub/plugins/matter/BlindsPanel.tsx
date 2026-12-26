@@ -1,32 +1,33 @@
 import { useState } from "react";
-import { Badge, formatTimeAgo, formatWhen, useAction } from "../../web/sdk";
-import type { BlindsCommand, BlindsStatus, ScheduledBlinds } from "./types.js";
+import { Badge, formatTimeAgo, useAction } from "../../web/sdk";
+import type { BlindsCommand, ScheduledBlinds } from "./types.js";
 import { controlBlinds } from "./api";
+import { SchedulePanel } from "./SchedulePanel";
 
-function describePosition(closedPercent: number | null): string {
-  if (closedPercent === null) return "Position unknown";
-  if (closedPercent === 0) return "Open";
-  if (closedPercent === 100) return "Closed";
-  return `${closedPercent}% closed`;
+function describePosition(openPercent: number | null): string {
+  if (openPercent === null) return "Position unknown";
+  if (openPercent === 0) return "Closed";
+  if (openPercent === 100) return "Open";
+  return `${openPercent}% open`;
 }
 
 interface BlindsPanelProps {
   blinds: ScheduledBlinds;
-  onChange(blinds: BlindsStatus): void;
+  onChange(blinds: ScheduledBlinds): void;
 }
 
 export function BlindsPanel({ blinds, onChange }: BlindsPanelProps) {
   const move = useAction();
   const stop = useAction();
   const [draft, setDraft] = useState<number | null>(null);
-  const { name, online, moving, closedPercent, batteryPercent, updatedAt, nextMove } = blinds;
+  const { name, online, moving, openPercent, batteryPercent, updatedAt } = blinds;
 
   const send = async (command: BlindsCommand) => onChange(await controlBlinds(blinds.id, command));
   const moveTo = (command: BlindsCommand) =>
     move.run(() => send(command), `Could not move ${name}`);
   const commitDraft = () => {
     if (draft !== null) {
-      void moveTo({ action: "position", closedPercent: draft }).finally(() => setDraft(null));
+      void moveTo({ action: "position", openPercent: draft }).finally(() => setDraft(null));
     }
   };
 
@@ -46,7 +47,7 @@ export function BlindsPanel({ blinds, onChange }: BlindsPanelProps) {
           <Badge tone="muted">Not answering</Badge>
         ) : (
           <Badge tone={moving || move.busy ? "accent" : "muted"}>
-            {moving || move.busy ? "Moving" : describePosition(closedPercent)}
+            {moving || move.busy ? "Moving" : describePosition(openPercent)}
           </Badge>
         )}
       </div>
@@ -79,24 +80,21 @@ export function BlindsPanel({ blinds, onChange }: BlindsPanelProps) {
       </div>
 
       <label className="blinds-position">
-        Closed
+        Open
         <input
           type="range"
           min={0}
           max={100}
-          value={draft ?? closedPercent ?? 0}
+          value={draft ?? openPercent ?? 0}
           disabled={move.busy}
           onChange={(e) => setDraft(Number(e.target.value))}
           onPointerUp={commitDraft}
           onKeyUp={commitDraft}
         />
-        <span>{draft ?? closedPercent ?? "—"}%</span>
+        <span>{draft ?? openPercent ?? "—"}%</span>
       </label>
-      {nextMove && (
-        <div className="control-sub">
-          Next: {nextMove.closedPercent}% closed, {formatWhen(nextMove.at)}
-        </div>
-      )}
+
+      <SchedulePanel blinds={blinds} onChange={onChange} />
     </div>
   );
 }

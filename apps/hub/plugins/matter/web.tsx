@@ -1,7 +1,7 @@
 import { Blinds } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Card, usePolling, type PluginUi } from "../../web/sdk";
-import type { BlindsStatus } from "./types.js";
+import type { ScheduledBlinds } from "./types.js";
 import { getOverview } from "./api";
 import { BlindsPanel } from "./BlindsPanel";
 import "./matter.css";
@@ -17,13 +17,11 @@ function BlindsCard() {
   );
   useEffect(() => setIsMoving(data?.blinds.some(({ moving }) => moving) ?? false), [data]);
 
-  const update = (changed: BlindsStatus) =>
+  const update = (changed: ScheduledBlinds) =>
     setData(
       (prev) =>
         prev && {
-          blinds: prev.blinds.map((item) =>
-            item.id === changed.id ? { ...item, ...changed } : item,
-          ),
+          blinds: prev.blinds.map((item) => (item.id === changed.id ? changed : item)),
         },
     );
 

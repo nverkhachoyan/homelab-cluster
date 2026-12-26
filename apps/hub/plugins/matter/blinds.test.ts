@@ -46,8 +46,8 @@ test("reads the position and battery in percent, retrying lost messages", async 
   const { blinds, failures } = setup();
   failures.push("lost", "lost");
   await blinds.refresh();
-  const { online, closedPercent, batteryPercent, moving } = blinds.getStatus();
-  assert.deepEqual([online, closedPercent, batteryPercent, moving], [true, 29, 90, false]);
+  const { online, openPercent, batteryPercent, moving } = blinds.getStatus();
+  assert.deepEqual([online, openPercent, batteryPercent, moving], [true, 71, 90, false]);
 });
 
 test("keeps the last position when the blinds stop answering", async () => {
@@ -55,14 +55,14 @@ test("keeps the last position when the blinds stop answering", async () => {
   await blinds.refresh();
   failures.push("lost", "lost", "lost");
   await blinds.refresh();
-  const { online, closedPercent, error } = blinds.getStatus();
-  assert.deepEqual([online, closedPercent, error], [false, 29, "lost"]);
+  const { online, openPercent, error } = blinds.getStatus();
+  assert.deepEqual([online, openPercent, error], [false, 71, "lost"]);
 });
 
 test("moves to a position and follows the blinds until they arrive", async () => {
   const { blinds, attributes, sent } = setup();
   attributes["1/258/11"] = 4000;
-  const status = await blinds.control({ action: "position", closedPercent: 40 });
+  const status = await blinds.control({ action: "position", openPercent: 60 });
   assert.equal(status.moving, true);
   assert.deepEqual(
     [sent[0].name, sent[0].payload],
@@ -72,8 +72,8 @@ test("moves to a position and follows the blinds until they arrive", async () =>
   assert.equal(blinds.getStatus().moving, true);
   attributes["1/258/14"] = 4000;
   await delay(20);
-  const { moving, closedPercent } = blinds.getStatus();
-  assert.deepEqual([moving, closedPercent], [false, 40]);
+  const { moving, openPercent } = blinds.getStatus();
+  assert.deepEqual([moving, openPercent], [false, 60]);
 });
 
 test("never repeats a lost move after stop was pressed", async () => {

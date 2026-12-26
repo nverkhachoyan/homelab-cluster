@@ -31,7 +31,48 @@
   font-variant-numeric: tabular-nums;
 }
 
+.blinds-schedule {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.blinds-schedule-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.blinds-schedule-row input {
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  color-scheme: dark;
+  font: inherit;
+}
+
+.blinds-schedule-row input[type="number"] {
+  width: 62px;
+}
+
+.blinds-schedule-row .icon-btn {
+  margin-left: auto;
+}
+
 @media (pointer: coarse) {
+  .blinds-schedule-row input {
+    min-height: 40px;
+    font-size: 16px;
+  }
+
   .blinds-position input {
     min-height: 40px;
   }

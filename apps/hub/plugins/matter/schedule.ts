@@ -1,25 +1,19 @@
 import { errorMessage, type Logger, type Store } from "../../server/sdk.js";
-import type { NextMove } from "./types.js";
+import type { BlindsSchedule, NextMove, ScheduledMove } from "./types.js";
 
 /** How long after its time a move is still made, for example after a restart or a lost message. */
 const GRACE_MS = 30 * 60_000;
 
-export interface ScheduledMove {
-  /** Local time, `HH:MM`. */
-  at: string;
-  closedPercent: number;
+export interface ScheduleState extends BlindsSchedule {
+  /** Moves up to this time are done, or were skipped because the schedule changed. */
+  handledUntil?: string;
 }
 
-export interface ScheduleState {
-  lastMoveAt: string;
-}
-
-interface ScheduleOptions {
+interface SchedulerOptions {
   name: string;
-  moves: ScheduledMove[];
-  store: Store<ScheduleState>;
+  store: Store<Partial<ScheduleState>>;
   log: Logger;
-  moveTo(closedPercent: number): Promise<unknown>;
+  moveTo(openPercent: number): Promise<unknown>;
   now?(): Date;
 }
 
@@ -31,16 +25,34 @@ function occurrence(at: string, now: Date, dayOffset: number): Date {
   return date;
 }
 
-export class BlindsSchedule {
+export class Scheduler {
+  private state: ScheduleState;
   private failedAt?: string;
 
-  constructor(private readonly options: ScheduleOptions) {}
+  constructor(private readonly options: SchedulerOptions) {
+    this.state = { enabled: false, moves: [], ...options.store.read() };
+  }
+
+  get(): BlindsSchedule {
+    const { enabled, moves } = this.state;
+    return { enabled, moves };
+  }
+
+  /** Starts from now, so a time that has just passed does not move the blinds. */
+  update({ enabled, moves }: BlindsSchedule): void {
+    this.failedAt = undefined;
+    this.save({
+      enabled,
+      moves: moves.toSorted((a, b) => a.at.localeCompare(b.at)),
+      handledUntil: this.now().toISOString(),
+    });
+  }
 
   getNext(): NextMove | null {
+    if (!this.state.enabled) return null;
     const now = this.now();
-    const upcoming = this.list(now, [0, 1]).filter(({ date }) => date > now);
-    const next = upcoming[0];
-    return next ? { at: next.date.toISOString(), closedPercent: next.closedPercent } : null;
+    const next = this.list(now, [0, 1]).find(({ date }) => date > now);
+    return next ? { at: next.date.toISOString(), openPercent: next.openPercent } : null;
   }
 
   getAlerts(): string[] {
@@ -51,28 +63,36 @@ export class BlindsSchedule {
 
   /** Makes the latest move that is due and has not been made yet. */
   async check(): Promise<void> {
-    const { store, log, name, moveTo } = this.options;
+    const { log, name, moveTo } = this.options;
+    const { enabled, handledUntil } = this.state;
+    if (!enabled) return;
     const now = this.now();
     const due = this.list(now, [-1, 0]).findLast(({ date }) => date <= now);
     if (!due || now.getTime() - due.date.getTime() > GRACE_MS) return;
-    const lastMoveAt = store.read()?.lastMoveAt;
-    if (lastMoveAt && new Date(lastMoveAt) >= due.date) return;
+    if (handledUntil && new Date(handledUntil) >= due.date) return;
 
+    const before = this.state;
     try {
-      await moveTo(due.closedPercent);
-      store.write({ lastMoveAt: due.date.toISOString() });
+      await moveTo(due.openPercent);
+      log.info(`${name}: scheduled ${due.at} move to ${due.openPercent}% open`);
+      if (this.state !== before) return;
       this.failedAt = undefined;
-      log.info(`${name}: scheduled ${due.at} move to ${due.closedPercent}% closed`);
+      this.save({ ...this.state, handledUntil: due.date.toISOString() });
     } catch (err) {
-      this.failedAt = due.at;
       log.warn(`${name}: scheduled ${due.at} move failed: ${errorMessage(err)}`);
+      if (this.state === before) this.failedAt = due.at;
     }
+  }
+
+  private save(state: ScheduleState): void {
+    this.state = state;
+    this.options.store.write(state);
   }
 
   private list(now: Date, dayOffsets: number[]): Array<ScheduledMove & { date: Date }> {
     return dayOffsets
       .flatMap((day) =>
-        this.options.moves.map((move) => ({ ...move, date: occurrence(move.at, now, day) })),
+        this.state.moves.map((move) => ({ ...move, date: occurrence(move.at, now, day) })),
       )
       .sort((a, b) => a.date.getTime() - b.date.getTime());
   }
