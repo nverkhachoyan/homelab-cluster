@@ -20,7 +20,11 @@ function BlindsCard() {
   const update = (changed: BlindsStatus) =>
     setData(
       (prev) =>
-        prev && { blinds: prev.blinds.map((item) => (item.id === changed.id ? changed : item)) },
+        prev && {
+          blinds: prev.blinds.map((item) =>
+            item.id === changed.id ? { ...item, ...changed } : item,
+          ),
+        },
     );
 
   return (

@@ -10,8 +10,18 @@ supports blinds and shades.
 matter:
   url: ws://192.168.1.50:5580/ws
   blinds:
-    - { name: Bedroom, nodeId: 1 }
+    - name: Bedroom
+      nodeId: 1
+      schedule:
+        - { at: "11:00", closedPercent: 40 }
+        - { at: "19:00", closedPercent: 89 }
 ```
+
+Positions are percent closed: 0 is fully open. Alexa shows percent open instead, so 27 here is 73
+there.
+
+`schedule` is optional and runs every day. Times are local (set `TZ`) and in 24-hour form. A move is
+retried for up to 30 minutes if the blinds do not answer.
 
 The server has no login, so make sure only the hub can reach its port. `endpoint` is 1 unless a
 device has several motors.

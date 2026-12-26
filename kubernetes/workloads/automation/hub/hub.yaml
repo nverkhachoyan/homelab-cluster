@@ -38,7 +38,12 @@ plugins:
   matter:
     url: ws://192.168.1.16:5580/ws
     blinds:
-      - { name: My room, nodeId: 1 }
+      - name: My room
+        nodeId: 1
+        # Percent closed. Alexa shows percent open, so 27 here is 73 there.
+        schedule:
+          - { at: "11:00", closedPercent: 27 }
+          - { at: "19:00", closedPercent: 89 }
 
   vangogh-diffuser:
     name: Vangogh 2.0

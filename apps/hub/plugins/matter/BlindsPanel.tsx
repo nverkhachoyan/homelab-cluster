@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { Badge, formatTimeAgo, useAction } from "../../web/sdk";
-import type { BlindsCommand, BlindsStatus } from "./types.js";
+import { Badge, formatTimeAgo, formatWhen, useAction } from "../../web/sdk";
+import type { BlindsCommand, BlindsStatus, ScheduledBlinds } from "./types.js";
 import { controlBlinds } from "./api";
 
 function describePosition(closedPercent: number | null): string {
@@ -11,7 +11,7 @@ function describePosition(closedPercent: number | null): string {
 }
 
 interface BlindsPanelProps {
-  blinds: BlindsStatus;
+  blinds: ScheduledBlinds;
   onChange(blinds: BlindsStatus): void;
 }
 
@@ -19,7 +19,7 @@ export function BlindsPanel({ blinds, onChange }: BlindsPanelProps) {
   const move = useAction();
   const stop = useAction();
   const [draft, setDraft] = useState<number | null>(null);
-  const { name, online, moving, closedPercent, batteryPercent, updatedAt } = blinds;
+  const { name, online, moving, closedPercent, batteryPercent, updatedAt, nextMove } = blinds;
 
   const send = async (command: BlindsCommand) => onChange(await controlBlinds(blinds.id, command));
   const moveTo = (command: BlindsCommand) =>
@@ -92,6 +92,11 @@ export function BlindsPanel({ blinds, onChange }: BlindsPanelProps) {
         />
         <span>{draft ?? closedPercent ?? "—"}%</span>
       </label>
+      {nextMove && (
+        <div className="control-sub">
+          Next: {nextMove.closedPercent}% closed, {formatWhen(nextMove.at)}
+        </div>
+      )}
     </div>
   );
 }

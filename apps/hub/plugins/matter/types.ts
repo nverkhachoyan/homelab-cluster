@@ -11,8 +11,17 @@ export interface BlindsStatus {
   error?: string;
 }
 
+export interface NextMove {
+  at: string;
+  closedPercent: number;
+}
+
+export interface ScheduledBlinds extends BlindsStatus {
+  nextMove: NextMove | null;
+}
+
 export interface MatterOverview {
-  blinds: BlindsStatus[];
+  blinds: ScheduledBlinds[];
 }
 
 export type BlindsCommand =
