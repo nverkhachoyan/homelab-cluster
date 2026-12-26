@@ -1,0 +1,7 @@
+matter_server_image: >-
+  ghcr.io/matter-js/matterjs-server:1.6.2@sha256:586a52ccca1f6818f852751c0df6668a5111fc25384bb24478a27b566b994dbb
+matter_server_data: /var/lib/matter-server
+matter_server_interface: eth0
+matter_server_port: 5580
+# k3s-server-01: the hub's requests leave the cluster from this address.
+matter_server_client: 192.168.1.21

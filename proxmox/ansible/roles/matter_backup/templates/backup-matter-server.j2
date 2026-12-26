@@ -1,0 +1,24 @@
+#!/bin/bash
+# {{ ansible_managed }}
+# Copies the Matter server's pairing keys into the backup server.
+set -euo pipefail
+umask 077
+
+staging=$(mktemp -d)
+trap 'rm -rf "$staging"' EXIT
+
+ssh -i {{ matter_backup_key }} -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 \
+  -o StrictHostKeyChecking=yes -o UserKnownHostsFile={{ matter_backup_known_hosts }} \
+  {{ hostvars[matter_backup_source].ansible_user }}@{{ hostvars[matter_backup_source].ansible_host }} \
+  > "$staging/matter-server.tar"
+tar -tf "$staging/matter-server.tar" | grep '^\./server-' > /dev/null || {
+  echo "The copy has no pairing keys" >&2
+  exit 1
+}
+
+export PBS_REPOSITORY='backup@pbs!pve@localhost:{{ matter_backup_datastore }}'
+export PBS_PASSWORD_FILE=/root/backup-tokens/pve
+PBS_FINGERPRINT=$(proxmox-backup-manager cert info | sed -n 's/^Fingerprint (sha256): //p')
+export PBS_FINGERPRINT
+proxmox-backup-client backup matter-server.pxar:"$staging" \
+  --backup-type host --backup-id {{ matter_backup_source }}

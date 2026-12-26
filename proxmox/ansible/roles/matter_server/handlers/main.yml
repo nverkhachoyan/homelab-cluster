@@ -1,0 +1,5 @@
+- name: Restart matter-server
+  ansible.builtin.systemd_service:
+    name: matter-server
+    state: restarted
+    daemon_reload: true

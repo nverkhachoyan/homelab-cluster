@@ -1,0 +1,14 @@
+#!/usr/sbin/nft -f
+# {{ ansible_managed }}
+# Matter's own traffic is left alone: connection tracking would drop the reports
+# of battery-powered devices.
+flush ruleset
+
+table inet filter {
+	chain input {
+		type filter hook input priority filter;
+		iif lo accept
+		ip saddr {{ matter_server_client }} tcp dport {{ matter_server_port }} accept
+		tcp dport {{ matter_server_port }} drop
+	}
+}

@@ -1,0 +1,9 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Back up the Matter server's pairing keys
+Wants=network-online.target
+After=network-online.target proxmox-backup-proxy.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/backup-matter-server

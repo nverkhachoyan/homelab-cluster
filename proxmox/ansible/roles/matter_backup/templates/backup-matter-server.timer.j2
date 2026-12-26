@@ -1,0 +1,10 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Back up the Matter server's pairing keys every night
+
+[Timer]
+OnCalendar={{ matter_backup_schedule }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target

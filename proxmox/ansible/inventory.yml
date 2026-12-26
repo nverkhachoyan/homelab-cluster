@@ -52,3 +52,9 @@ all:
         frigate:
           ansible_host: 192.168.1.22
           ansible_user: nverk
+    # Raspberry Pi that controls Matter devices. It has a fixed IP in UniFi.
+    matter_server:
+      hosts:
+        matter-pi:
+          ansible_host: 192.168.1.16
+          ansible_user: nverk

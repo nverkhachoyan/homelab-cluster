@@ -232,6 +232,32 @@ systemctl --user disable --now ble-bridge   # on hal9000
 uvx --from ansible-core ansible-playbook ble_bridge.yml
 ```
 
+### `matter_server` (matter-pi) and `matter_backup` (athena)
+
+Run by `matter.yml`. The first runs the Matter server in Podman on the Raspberry Pi
+and lets only `k3s-server-01` reach it. The second copies the pairing keys to the
+backup server every night.
+
+The Pi runs Raspberry Pi OS Lite and needs SSH access and `sudo` for `nverk`. Give
+it a fixed IP in UniFi, and power it only with the original Raspberry Pi supply:
+others have made it restart.
+
+To use the server from another machine, open a tunnel:
+`ssh -L 5580:127.0.0.1:5580 nverk@192.168.1.16`.
+
+To restore the keys after replacing the Pi, run `matter.yml`, then on athena:
+
+```sh
+export PBS_REPOSITORY='backup@pbs!pve@localhost:main' PBS_PASSWORD_FILE=/root/backup-tokens/pve
+proxmox-backup-client restore host/matter-pi matter-server.pxar /tmp/matter-restore
+scp /tmp/matter-restore/matter-server.tar nverk@192.168.1.16:/tmp/
+ssh nverk@192.168.1.16 'sudo systemctl stop matter-server &&
+  sudo find /var/lib/matter-server -mindepth 1 -delete &&
+  sudo tar -xpf /tmp/matter-server.tar -C /var/lib/matter-server &&
+  sudo systemctl start matter-server && rm /tmp/matter-server.tar'
+rm -r /tmp/matter-restore
+```
+
 ### `backup_server` (athena) and `backup_client` (zeus)
 
 Run by `backups.yml`. The first installs Proxmox Backup Server with its own

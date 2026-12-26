@@ -1,0 +1,27 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Matter server
+# Never run without the firewall, because the server has no login.
+Requires=nftables.service
+Wants=network-online.target
+After=network-online.target nftables.service
+
+[Container]
+Image={{ matter_server_image }}
+ContainerName=matter-server
+Network=host
+Volume={{ matter_server_data }}:/data
+Environment=STORAGE_PATH=/data
+Environment=PORT={{ matter_server_port }}
+Environment=PRIMARY_INTERFACE={{ matter_server_interface }}
+Environment=TZ=America/Los_Angeles
+Environment=MATTER_LOG_FORMAT=plain
+NoNewPrivileges=true
+
+[Service]
+Restart=always
+RestartSec=10
+TimeoutStartSec=600
+
+[Install]
+WantedBy=multi-user.target

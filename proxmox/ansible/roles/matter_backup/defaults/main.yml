@@ -1,0 +1,6 @@
+matter_backup_source: matter-pi
+matter_backup_dir: /var/lib/matter-server
+matter_backup_key: /root/.ssh/matter-backup
+matter_backup_known_hosts: /root/.ssh/matter-backup.known_hosts
+matter_backup_datastore: main
+matter_backup_schedule: "02:00"

@@ -1,0 +1,54 @@
+- name: Create a key for reading the pairing keys
+  ansible.builtin.command: ssh-keygen -q -t ed25519 -N "" -C matter-backup -f {{ matter_backup_key }}
+  args:
+    creates: "{{ matter_backup_key }}"
+
+- name: Read the key's public half
+  ansible.builtin.slurp:
+    src: "{{ matter_backup_key }}.pub"
+  register: matter_backup_public_key
+
+# "restrict" and "command" limit the key to this one read-only action.
+- name: Let the key read the pairing keys and nothing else
+  ansible.builtin.lineinfile:
+    path: "/home/{{ hostvars[matter_backup_source].ansible_user }}/.ssh/authorized_keys"
+    regexp: " matter-backup$"
+    line: >-
+      restrict,command="tar -C {{ matter_backup_dir }} -cf - ."
+      {{ matter_backup_public_key.content | b64decode | trim }}
+  delegate_to: "{{ matter_backup_source }}"
+
+- name: Read the server's SSH host key
+  ansible.builtin.slurp:
+    src: /etc/ssh/ssh_host_ed25519_key.pub
+  delegate_to: "{{ matter_backup_source }}"
+  register: matter_backup_host_key
+
+- name: Trust only that host key
+  ansible.builtin.copy:
+    dest: "{{ matter_backup_known_hosts }}"
+    mode: "0600"
+    content: |
+      {{ hostvars[matter_backup_source].ansible_host }} {{ (matter_backup_host_key.content | b64decode).split()[:2] | join(' ') }}
+
+- name: Install the backup script
+  ansible.builtin.template:
+    src: backup-matter-server.j2
+    dest: /usr/local/sbin/backup-matter-server
+    mode: "0700"
+
+- name: Install the service and timer
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    mode: "0644"
+  loop:
+    - backup-matter-server.service
+    - backup-matter-server.timer
+
+- name: Schedule the nightly backup
+  ansible.builtin.systemd_service:
+    name: backup-matter-server.timer
+    enabled: true
+    state: started
+    daemon_reload: true

@@ -1,0 +1,14 @@
+# Configures the Raspberry Pi that controls Matter devices (not a Proxmox node),
+# so it is kept out of site.yml.
+- name: Run the Matter server
+  hosts: matter_server
+  gather_facts: false
+  become: true
+  roles:
+    - matter_server
+
+- name: Back up the Matter server's pairing keys
+  hosts: backup_server
+  gather_facts: false
+  roles:
+    - matter_backup
