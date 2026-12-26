@@ -1,0 +1,38 @@
+.blinds-block {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.blinds-block + .blinds-block {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+.blinds-position {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.blinds-position input {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+
+.blinds-position span {
+  min-width: 36px;
+  text-align: right;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (pointer: coarse) {
+  .blinds-position input {
+    min-height: 40px;
+  }
+}

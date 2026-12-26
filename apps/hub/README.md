@@ -53,6 +53,7 @@ live reload.
 | `alexa` | Echo speakers, and smart home devices linked to Alexa | Uses an unofficial API. [Sign-in](plugins/alexa/README.md) |
 | `frigate` | Frigate over MQTT | Can announce a doorbell |
 | `homekit-thermostat` | A HomeKit thermostat on your network | Fahrenheit only. [Pairing](plugins/homekit-thermostat/README.md) |
+| `matter` | Matter blinds, through a Matter server | [Adding devices](plugins/matter/README.md) |
 | `media` | Jellyfin, and optionally Real-Debrid | |
 | `notion-tasks` | A Notion tasks database | Expects the property names in `tasks.ts` |
 | `proxmox-backup` | Proxmox Backup Server | A read-only token is enough |

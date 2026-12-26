@@ -34,6 +34,12 @@ plugins:
     host: 192.168.1.183
     deviceId: "F0:E0:77:E2:CF:3E"
 
+  # The server runs on the Raspberry Pi, see proxmox/ansible/matter.yml.
+  matter:
+    url: ws://192.168.1.16:5580/ws
+    blinds:
+      - { name: My room, nodeId: 1 }
+
   vangogh-diffuser:
     name: Vangogh 2.0
 

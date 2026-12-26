@@ -37,6 +37,10 @@ Real-Debrid-only streaming pipeline—no local torrenting or NFS:
   - Reads the SunPower PVS6 solar monitor every 5 minutes and keeps daily totals plus 3 days of samples in `/data/sunpower-history.json`. The PVS6 has a fixed IP (`192.168.1.235`) in UniFi.
   - Shows backup status with a token that can only list backups, and warns when a VM has had no backup for 36 hours.
   - Trusts only the certificates in `kubernetes/workloads/automation/hub/device-certs.pem` for the router, PVS6 and backup server. Update that file when one of them changes.
+  - Controls the blinds through the Matter server on `matter-pi`, without Alexa or the internet.
+- **`matter-pi`** (`192.168.1.16`, Raspberry Pi 4): Runs the Matter server outside the cluster, set up by `proxmox/ansible/matter.yml`.
+  - The server has no login, so its firewall accepts port 5580 only from `k3s-server-01`. Every pod there shares that address.
+  - Thread devices still connect through the Echo's Thread radio, so the Echo must stay on until the Pi has its own.
 - **`ble-bridge`** (`apps/hub/plugins/vangogh-diffuser/bridge`): Runs outside the cluster, on one machine within Bluetooth range of the diffuser.
   - Topics: `diffuser/vangogh/cmd` (commands), `diffuser/vangogh/state` (retained state and last command result), `diffuser/vangogh/bridge` (retained `online`/`offline`, set to `offline` by the broker if the bridge disappears).
   - Bursts are saved to disk, so a restart still turns the diffuser off on time; a failed auto-off is retried until it works.
@@ -52,6 +56,7 @@ Real-Debrid-only streaming pipeline—no local torrenting or NFS:
 
 Proxmox Backup Server runs on `athena` (`https://192.168.1.13:8007`) with a 110 GB volume, set up by `proxmox/ansible/backups.yml`:
 - `k3s-server-01`, `akademos` and `frigate` are backed up nightly at 02:30; Frigate's recordings disk is excluded.
+- The Matter server's pairing keys are copied from `matter-pi` nightly at 02:00 as `host/matter-pi`. Without them every Matter device has to be paired again.
 - Keeps 7 daily, 4 weekly and 3 monthly backups. Backups are verified every Sunday.
 - To restore, open `athena-backups` in the Proxmox UI, pick a backup and choose Restore (whole VM) or File Restore.
 
