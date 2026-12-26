@@ -29,7 +29,7 @@ Real-Debrid-only streaming pipeline—no local torrenting or NFS:
 - **`homelab-hub`** (`apps/hub`): Node 24 + TypeScript + Hono API (`ghcr.io/nverkhachoyan/homelab-hub`, auto-built via `.github/workflows/build-hub.yml`):
   - A small core loads plugins from `apps/hub/plugins/`. `kubernetes/workloads/automation/hub/hub.yaml` lists the enabled plugins and their settings; secrets come from `automation-secrets`. See `apps/hub/README.md`.
   - Serves `notify.nverk.me` (`/speak`, `/announce`, `/mcp`, quiet hours `22-8`) and `hub.nverk.me` (dashboard, `/api/status`, `/api/plugins/<id>/…`).
-  - Uses `alexa-remote2` with a persisted cookie (`/data/alexa-auth.json`) for Echo TTS/announcements and Alexa-paired smarthome discovery.
+  - Uses `alexa-remote2` with a persisted cookie (`/data/alexa-auth.json`) for Echo TTS/announcements.
   - Subscribes to `frigate/events` on Mosquitto to announce front doorbell rings on the Echo, and keeps the latest `frigate/+/+/snapshot` images in memory for the dashboard.
   - Controls the Honeywell thermostat over HomeKit and sends the attic diffuser a scent burst when heating or cooling starts. The cooldown starts only after the bridge confirms the burst.
   - Records every thermostat mode, target and on/off change, and whether the hub requested it, in `/data/homekit-thermostat-history.json`.

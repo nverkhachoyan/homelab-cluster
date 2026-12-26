@@ -49,8 +49,7 @@ socket.onmessage = ({ data }) => {
 ' ws://127.0.0.1:5580/ws 12345678901
 ```
 
-3. Add the node ID it prints to `hub.yaml`. To drop the copy from the Alexa card, list the device's
-   Alexa name under `hide` in the `alexa` settings.
+3. Add the node ID it prints to `hub.yaml`.
 
 On a weak Thread connection this can report "Operation aborted" although the device was added.
 Restart the server and send `get_nodes` the same way before trying again. The plugin loads the

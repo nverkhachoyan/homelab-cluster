@@ -47,8 +47,6 @@ plugins:
 
   alexa:
     defaultDevice: Nver's Echo
-    # The matter plugin controls these.
-    hide: [Bed Light, Nver's Blind]
 
   frigate:
     doorbell: { camera: doorbell, label: doorbell }

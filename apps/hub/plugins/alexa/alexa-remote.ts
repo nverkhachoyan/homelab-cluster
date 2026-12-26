@@ -25,16 +25,6 @@ export interface AlexaRawDevice {
   capabilities?: string[];
 }
 
-export interface AlexaSmarthomeRawEntity {
-  id: string;
-  displayName?: string;
-  description?: string;
-  supportedOperations?: string[];
-  providerData?: {
-    deviceType?: string;
-  };
-}
-
 export interface AlexaRemote extends EventEmitter {
   cookieData?: unknown;
   serialNumbers?: Record<string, AlexaRawDevice>;
@@ -51,23 +41,6 @@ export interface AlexaRemote extends EventEmitter {
     serialOrName: string | AlexaRawDevice,
     command: "speak" | "announcement" | "ssml" | "volume",
     value: string | number,
-    callback?: (err?: Error | null, data?: unknown) => void,
-  ): void;
-
-  getSmarthomeEntities(
-    callback: (err?: Error | null, data?: AlexaSmarthomeRawEntity[]) => void,
-  ): void;
-
-  querySmarthomeDevices(
-    entityIds: string | string[],
-    entityType: "APPLIANCE" | "GROUP" | "ENTITY",
-    callback?: (err?: Error | null, data?: unknown) => void,
-  ): void;
-
-  executeSmarthomeDeviceAction(
-    entityIds: string | string[],
-    parameters: Record<string, unknown>,
-    entityType: "APPLIANCE" | "GROUP",
     callback?: (err?: Error | null, data?: unknown) => void,
   ): void;
 

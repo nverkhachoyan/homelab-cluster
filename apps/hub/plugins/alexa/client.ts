@@ -6,35 +6,9 @@ import {
   type Store,
 } from "../../server/sdk.js";
 import { createAlexaRemote } from "./alexa-remote.js";
-import {
-  applyLightSetting,
-  findFailure,
-  parseLightState,
-  readLightFeatures,
-  toAlexaParameters,
-  type SmarthomeResponse,
-} from "./lights.js";
-import type { AlexaDevice, LightState, SmarthomeActionRequest, SmarthomeEntity } from "./types.js";
+import type { AlexaDevice } from "./types.js";
 
 type AlexaState = "initializing" | "waiting_proxy" | "ready" | "error";
-
-const ENTITY_CACHE_TTL_MS = 5 * 60_000;
-const LIGHT_CACHE_TTL_MS = 60_000;
-const CONTROLLABLE_PROVIDERS = new Set(["LIGHT", "SMARTPLUG", "SWITCH"]);
-
-function smarthomeResult(
-  send: (callback: (err?: Error | null, data?: unknown) => void) => void,
-): Promise<SmarthomeResponse> {
-  return new Promise((resolve, reject) => {
-    send((err, data) => {
-      if (err) return reject(err);
-      const response = (data ?? {}) as SmarthomeResponse;
-      const failure = findFailure(response);
-      if (failure) return reject(new Error(failure));
-      resolve(response);
-    });
-  });
-}
 
 const PILL_TONES: Record<AlexaState, StatusPill["tone"]> = {
   initializing: "warn",
@@ -53,8 +27,6 @@ export interface AlexaSettings {
 export class AlexaClient {
   private readonly alexa = createAlexaRemote();
   private state: AlexaState = "initializing";
-  private entityCache?: { fetchedAt: number; entities: SmarthomeEntity[] };
-  private lightCache = new Map<string, { fetchedAt: number; state: LightState }>();
 
   constructor(
     private readonly settings: AlexaSettings,
@@ -140,77 +112,11 @@ export class AlexaClient {
       }));
   }
 
-  async getSmarthomeEntities(): Promise<SmarthomeEntity[]> {
-    if (this.state !== "ready") {
-      return [];
-    }
-    if (this.entityCache && Date.now() - this.entityCache.fetchedAt < ENTITY_CACHE_TTL_MS) {
-      return this.entityCache.entities;
-    }
-    const entities = await this.fetchSmarthomeEntities();
-    this.entityCache = { fetchedAt: Date.now(), entities };
-    return entities;
-  }
-
-  private fetchSmarthomeEntities(): Promise<SmarthomeEntity[]> {
-    return new Promise((resolve, reject) => {
-      this.alexa.getSmarthomeEntities((err, data) => {
-        if (err) return reject(err);
-        const list = Array.isArray(data) ? data : [];
-        resolve(
-          list
-            .filter((e) => !e.id.startsWith("virtual@"))
-            .map((e) => {
-              const provider = e.providerData?.deviceType;
-              return {
-                id: e.id,
-                name: e.displayName ?? e.id,
-                description: e.description ?? "",
-                provider,
-                controllable: Boolean(provider && CONTROLLABLE_PROVIDERS.has(provider)),
-                light: provider === "LIGHT" ? readLightFeatures(e.supportedOperations) : undefined,
-              };
-            }),
-        );
-      });
-    });
-  }
-
   private requireReady(): void {
     if (this.state === "waiting_proxy") {
       throw new Error(`Alexa is not signed in yet (open ${this.loginUrl})`);
     }
     if (this.state !== "ready") throw new Error(`Alexa is not ready (${this.state})`);
-  }
-
-  async controlSmarthome(request: SmarthomeActionRequest): Promise<LightState | undefined> {
-    this.requireReady();
-    await smarthomeResult((callback) =>
-      this.alexa.executeSmarthomeDeviceAction(
-        request.entityId,
-        toAlexaParameters(request),
-        "APPLIANCE",
-        callback,
-      ),
-    );
-    const state = applyLightSetting(this.lightCache.get(request.entityId)?.state, request);
-    if (state) this.lightCache.set(request.entityId, { fetchedAt: Date.now(), state });
-    return state;
-  }
-
-  async getLightState(entityId: string): Promise<LightState> {
-    const cached = this.lightCache.get(entityId);
-    if (cached && Date.now() - cached.fetchedAt < LIGHT_CACHE_TTL_MS) return cached.state;
-    this.requireReady();
-    const { deviceStates } = await smarthomeResult((callback) =>
-      this.alexa.querySmarthomeDevices(entityId, "ENTITY", callback),
-    );
-    const state = parseLightState(deviceStates?.[0]?.capabilityStates ?? []);
-    if (Object.values(state).every((value) => value === null)) {
-      throw new Error("The light did not report its settings");
-    }
-    this.lightCache.set(entityId, { fetchedAt: Date.now(), state });
-    return state;
   }
 
   async speak(mode: NotifyMode, message: string, deviceName: string): Promise<void> {

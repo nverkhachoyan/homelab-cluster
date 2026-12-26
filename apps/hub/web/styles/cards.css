@@ -88,16 +88,14 @@
 }
 
 .session-list,
-.feed-list,
-.controls-list {
+.feed-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
 .session-item,
-.feed-item,
-.control-row {
+.feed-item {
   background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -106,8 +104,7 @@
 
 .session-top,
 .session-meta,
-.feed-item,
-.control-row {
+.feed-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -210,21 +207,6 @@
 .badge.muted {
   color: var(--muted);
   background: rgba(148, 163, 184, 0.12);
-}
-
-.chip-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.device-chip {
-  padding: 4px 9px;
-  border-radius: 7px;
-  font-size: 0.76rem;
-  color: var(--muted);
-  background: var(--surface-2);
-  border: 1px solid var(--border);
 }
 
 .badge.accent {

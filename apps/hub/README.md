@@ -50,7 +50,7 @@ live reload.
 
 | Plugin | Talks to | Notes |
 |---|---|---|
-| `alexa` | Echo speakers, and smart home devices linked to Alexa | Uses an unofficial API. [Sign-in](plugins/alexa/README.md) |
+| `alexa` | Speaks and announces on Echo speakers | Uses an unofficial API. [Sign-in](plugins/alexa/README.md) |
 | `frigate` | Frigate over MQTT | Can announce a doorbell |
 | `homekit-thermostat` | A HomeKit thermostat on your network | Fahrenheit only. [Pairing](plugins/homekit-thermostat/README.md) |
 | `matter` | Matter lights and blinds, through a Matter server | [Adding devices](plugins/matter/README.md) |
