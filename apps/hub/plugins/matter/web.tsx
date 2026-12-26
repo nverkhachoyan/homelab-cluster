@@ -1,9 +1,10 @@
-import { Blinds } from "lucide-react";
+import { Blinds, Lightbulb } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Card, usePolling, type PluginUi } from "../../web/sdk";
-import type { ScheduledBlinds } from "./types.js";
+import type { LightStatus, ScheduledBlinds } from "./types.js";
 import { getOverview } from "./api";
 import { BlindsPanel } from "./BlindsPanel";
+import { LightPanel } from "./LightPanel";
 import "./matter.css";
 
 const IDLE_POLL_MS = 15_000;
@@ -21,10 +22,12 @@ function BlindsCard() {
     setData(
       (prev) =>
         prev && {
+          ...prev,
           blinds: prev.blinds.map((item) => (item.id === changed.id ? changed : item)),
         },
     );
 
+  if (data?.blinds.length === 0) return null;
   return (
     <Card icon={Blinds} title="Blinds" error={error ?? data?.blinds.find((b) => b.error)?.error}>
       {data
@@ -36,4 +39,30 @@ function BlindsCard() {
   );
 }
 
-export default { icon: Blinds, cards: [BlindsCard] } satisfies PluginUi;
+function LightsCard() {
+  const { data, error, setData } = usePolling(getOverview, IDLE_POLL_MS);
+
+  const update = (changed: LightStatus) =>
+    setData(
+      (prev) =>
+        prev && {
+          ...prev,
+          lights: prev.lights.map((item) => (item.id === changed.id ? changed : item)),
+        },
+    );
+
+  if (data?.lights.length === 0) return null;
+  return (
+    <Card
+      icon={Lightbulb}
+      title="Lights"
+      error={error ?? data?.lights.find((light) => light.error)?.error}
+    >
+      {data
+        ? data.lights.map((light) => <LightPanel key={light.id} light={light} onChange={update} />)
+        : !error && <p className="empty">Loading lights…</p>}
+    </Card>
+  );
+}
+
+export default { icon: Blinds, cards: [LightsCard, BlindsCard] } satisfies PluginUi;

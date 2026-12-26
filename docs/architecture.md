@@ -37,7 +37,7 @@ Real-Debrid-only streaming pipeline—no local torrenting or NFS:
   - Reads the SunPower PVS6 solar monitor every 5 minutes and keeps daily totals plus 3 days of samples in `/data/sunpower-history.json`. The PVS6 has a fixed IP (`192.168.1.235`) in UniFi.
   - Shows backup status with a token that can only list backups, and warns when a VM has had no backup for 36 hours.
   - Trusts only the certificates in `kubernetes/workloads/automation/hub/device-certs.pem` for the router, PVS6 and backup server. Update that file when one of them changes.
-  - Controls the blinds through the Matter server on `matter-pi`, without Alexa or the internet.
+  - Controls the blinds and bed light through the Matter server on `matter-pi`, without Alexa or the internet.
 - **`matter-pi`** (`192.168.1.16`, Raspberry Pi 4): Runs the Matter server outside the cluster, set up by `proxmox/ansible/matter.yml`.
   - The server has no login, so its firewall accepts port 5580 only from `k3s-server-01`. Every pod there shares that address.
   - Thread devices still connect through the Echo's Thread radio, so the Echo must stay on until the Pi has its own.

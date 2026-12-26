@@ -1,16 +1,16 @@
-.blinds-block {
+.matter-block {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.blinds-block + .blinds-block {
+.matter-block + .matter-block {
   margin-top: 14px;
   padding-top: 14px;
   border-top: 1px solid var(--border);
 }
 
-.blinds-position {
+.matter-slider {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -18,17 +18,54 @@
   color: var(--muted);
 }
 
-.blinds-position input {
+.matter-slider input {
   flex: 1;
   min-width: 0;
   accent-color: var(--accent);
 }
 
-.blinds-position span {
-  min-width: 36px;
+.matter-slider-value {
+  min-width: 48px;
   text-align: right;
   color: var(--text);
   font-variant-numeric: tabular-nums;
+}
+
+/* Keeps the sliders of one light in line. */
+.power-btns ~ .matter-slider .matter-slider-label {
+  min-width: 62px;
+}
+
+.matter-slider .tinted {
+  appearance: none;
+  height: 10px;
+  border-radius: 5px;
+}
+
+.matter-slider .tinted::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  background: transparent;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 50%);
+}
+
+.matter-slider .tinted::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 3px solid #fff;
+  background: transparent;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 50%);
+}
+
+.light-hue {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
 }
 
 .blinds-schedule {
@@ -73,7 +110,11 @@
     font-size: 16px;
   }
 
-  .blinds-position input {
+  .matter-slider input:not(.tinted) {
+    min-height: 40px;
+  }
+
+  .matter-slider:has(.tinted) {
     min-height: 40px;
   }
 }

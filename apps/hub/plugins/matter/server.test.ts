@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { commandSchema, scheduleSchema } from "./server.js";
+import { commandSchema, lightCommandSchema, scheduleSchema } from "./server.js";
 
 test("accepts only complete, in-range commands", () => {
   const position = { action: "position", openPercent: 40 };
@@ -30,5 +30,20 @@ test("accepts only 24-hour times in a schedule, each used once", () => {
   ] as const) {
     const schedule = { enabled: true, moves: times.map((at) => ({ at, openPercent: 40 })) };
     assert.equal(scheduleSchema.safeParse(schedule).success, valid);
+  }
+});
+
+test("accepts only in-range light commands", () => {
+  for (const [body, valid] of [
+    [{ action: "on" }, true],
+    [{ action: "brightness", brightness: 1 }, true],
+    [{ action: "brightness", brightness: 0 }, false],
+    [{ action: "color", hue: 359 }, true],
+    [{ action: "color", hue: 361 }, false],
+    [{ action: "white", kelvin: 2700 }, true],
+    [{ action: "white", kelvin: 0 }, false],
+    [{ action: "white" }, false],
+  ] as const) {
+    assert.equal(lightCommandSchema.safeParse(body).success, valid);
   }
 });

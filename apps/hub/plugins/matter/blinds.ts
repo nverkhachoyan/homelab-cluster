@@ -1,10 +1,9 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { errorMessage, type Logger } from "../../server/sdk.js";
-import { isUnknownEndpoint, type MatterClient } from "./matter-client.js";
+import { isUnknownEndpoint, retry, toNumber, type MatterClient } from "./matter-client.js";
 import type { BlindsCommand, BlindsStatus } from "./types.js";
 
 const WINDOW_COVERING = 258;
-const ATTEMPTS = 3;
 const FOLLOW_INTERVAL_MS = 2_000;
 const FOLLOW_LIMIT_MS = 90_000;
 const LOW_BATTERY_PERCENT = 15;
@@ -33,10 +32,6 @@ export interface BlindsOptions {
   client: MatterClient;
   log: Logger;
   followIntervalMs?: number;
-}
-
-function toNumber(value: unknown): number | null {
-  return typeof value === "number" ? value : null;
 }
 
 /** Matter counts how closed blinds are, in hundredths of a percent. */
@@ -76,7 +71,7 @@ export class Blinds {
 
   async refresh(): Promise<void> {
     try {
-      const values = await this.retry(() => this.read(Object.values(ATTRIBUTES)));
+      const values = await retry(() => this.read(Object.values(ATTRIBUTES)));
       const position = toOpenPercent(values[this.path(ATTRIBUTES.position)]);
       const battery = toNumber(values[this.path(ATTRIBUTES.battery)]);
       this.status = {
@@ -101,7 +96,7 @@ export class Blinds {
     const isLatest = () => id === this.latestCommand;
     try {
       // Repeating a command is harmless, unless a newer one such as "stop" has replaced it.
-      await this.retry(() => this.send(command), isLatest);
+      await retry(() => this.send(command), isLatest);
     } catch (err) {
       if (isLatest()) throw err;
     }
@@ -155,7 +150,7 @@ export class Blinds {
 
   /** On a weak link the server's own full read fails, but single attributes get through. */
   private async loadStructure(): Promise<void> {
-    for (const attribute of STRUCTURE) await this.retry(() => this.read([attribute]));
+    for (const attribute of STRUCTURE) await retry(() => this.read([attribute]));
   }
 
   private read(attributes: string[]): Promise<Record<string, unknown>> {
@@ -167,15 +162,5 @@ export class Blinds {
 
   private path(attribute: string): string {
     return `${this.options.endpoint}/${attribute}`;
-  }
-
-  private async retry<T>(task: () => Promise<T>, isWanted = () => true): Promise<T> {
-    for (let attempt = 1; ; attempt += 1) {
-      try {
-        return await task();
-      } catch (err) {
-        if (attempt === ATTEMPTS || !isWanted()) throw err;
-      }
-    }
   }
 }

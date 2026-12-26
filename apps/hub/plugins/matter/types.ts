@@ -32,8 +32,32 @@ export interface ScheduledBlinds extends BlindsStatus {
   nextMove: NextMove | null;
 }
 
+export interface LightStatus {
+  id: string;
+  name: string;
+  online: boolean;
+  on: boolean;
+  /** 1 to 100, or null when the light cannot be dimmed. */
+  brightness: number | null;
+  hasColor: boolean;
+  /** 0 to 360 while the light shows a color. */
+  hue: number | null;
+  /** Set while the light shows a white tone. */
+  kelvin: number | null;
+  kelvinRange: { min: number; max: number } | null;
+  updatedAt?: string;
+  error?: string;
+}
+
+export type LightCommand =
+  | { action: "on" | "off" }
+  | { action: "brightness"; brightness: number }
+  | { action: "color"; hue: number }
+  | { action: "white"; kelvin: number };
+
 export interface MatterOverview {
   blinds: ScheduledBlinds[];
+  lights: LightStatus[];
 }
 
 export type BlindsCommand =

@@ -39,12 +39,16 @@ plugins:
     url: ws://192.168.1.16:5580/ws
     blinds:
       - { name: My room, nodeId: 1 }
+    lights:
+      - { name: Bed light, nodeId: 2 }
 
   vangogh-diffuser:
     name: Vangogh 2.0
 
   alexa:
     defaultDevice: Nver's Echo
+    # The matter plugin controls these.
+    hide: [Bed Light, Nver's Blind]
 
   frigate:
     doorbell: { camera: doorbell, label: doorbell }

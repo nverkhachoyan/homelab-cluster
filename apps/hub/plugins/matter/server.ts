@@ -1,11 +1,13 @@
 import { HTTPException } from "hono/http-exception";
 import { definePlugin, readBody, z } from "../../server/sdk.js";
 import { Blinds } from "./blinds.js";
+import { Light } from "./lights.js";
 import { createMatterClient } from "./matter-client.js";
 import { Scheduler } from "./schedule.js";
 import type { MatterOverview, ScheduledBlinds } from "./types.js";
 
-const REFRESH_INTERVAL_MS = 5 * 60_000;
+const BLINDS_REFRESH_MS = 5 * 60_000;
+const LIGHTS_REFRESH_MS = 30_000;
 const SCHEDULE_INTERVAL_MS = 30_000;
 const MAX_MOVES = 12;
 
@@ -14,6 +16,13 @@ const openPercent = z.int().min(0).max(100);
 export const commandSchema = z.discriminatedUnion("action", [
   z.strictObject({ action: z.enum(["open", "close", "stop"]) }),
   z.strictObject({ action: z.literal("position"), openPercent }),
+]);
+
+export const lightCommandSchema = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.enum(["on", "off"]) }),
+  z.strictObject({ action: z.literal("brightness"), brightness: z.int().min(1).max(100) }),
+  z.strictObject({ action: z.literal("color"), hue: z.int().min(0).max(360) }),
+  z.strictObject({ action: z.literal("white"), kelvin: z.int().min(1_000).max(20_000) }),
 ]);
 
 export const scheduleSchema = z.strictObject({
@@ -31,18 +40,21 @@ export const scheduleSchema = z.strictObject({
     }),
 });
 
+const deviceList = z
+  .array(
+    z.strictObject({
+      name: z.string(),
+      nodeId: z.int().positive(),
+      endpoint: z.int().positive().default(1),
+    }),
+  )
+  .default([]);
+
 export default definePlugin({
   settings: z.strictObject({
     url: z.url({ protocol: /^wss?$/ }),
-    blinds: z
-      .array(
-        z.strictObject({
-          name: z.string(),
-          nodeId: z.int().positive(),
-          endpoint: z.int().positive().default(1),
-        }),
-      )
-      .min(1),
+    blinds: deviceList,
+    lights: deviceList,
   }),
 
   setup({ settings, every, log, store }) {
@@ -55,11 +67,16 @@ export default definePlugin({
         log,
         moveTo: (openPercent) => blinds.control({ action: "position", openPercent }),
       });
-      every(REFRESH_INTERVAL_MS, () => blinds.refresh());
+      every(BLINDS_REFRESH_MS, () => blinds.refresh());
       every(SCHEDULE_INTERVAL_MS, () => scheduler.check());
       return { blinds, scheduler };
     });
     type Device = (typeof devices)[number];
+    const lights = settings.lights.map((device) => {
+      const light = new Light({ ...device, client, log });
+      every(LIGHTS_REFRESH_MS, () => light.refresh());
+      return light;
+    });
 
     const describe = ({ blinds, scheduler }: Device): ScheduledBlinds => ({
       ...blinds.getStatus(),
@@ -75,13 +92,21 @@ export default definePlugin({
     return {
       routes(app) {
         app.get("/status", (c) => {
-          const overview: MatterOverview = { blinds: devices.map(describe) };
+          const overview: MatterOverview = {
+            blinds: devices.map(describe),
+            lights: lights.map((light) => light.getStatus()),
+          };
           return c.json(overview);
         });
         app.post("/blinds/:id", async (c) => {
           const device = findDevice(c.req.param("id"));
           await device.blinds.control(await readBody(c, commandSchema));
           return c.json(describe(device));
+        });
+        app.post("/lights/:id", async (c) => {
+          const light = lights.find(({ id }) => id === c.req.param("id"));
+          if (!light) throw new HTTPException(404, { message: "There is no light with this id" });
+          return c.json(await light.control(await readBody(c, lightCommandSchema)));
         });
         app.patch("/blinds/:id/schedule", async (c) => {
           const device = findDevice(c.req.param("id"));

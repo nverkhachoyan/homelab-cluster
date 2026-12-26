@@ -2,6 +2,7 @@ import { errorMessage } from "../../server/sdk.js";
 
 const REQUEST_TIMEOUT_MS = 30_000;
 const MESSAGE_ID = "1";
+const ATTEMPTS = 3;
 
 interface ServerMessage {
   message_id?: string;
@@ -22,6 +23,21 @@ export interface MatterClient {
   /** Reads attributes by path, `endpoint/cluster/attribute`. */
   read(nodeId: number, paths: string[]): Promise<Record<string, unknown>>;
   invoke(command: MatterCommand): Promise<void>;
+}
+
+export function toNumber(value: unknown): number | null {
+  return typeof value === "number" ? value : null;
+}
+
+/** Messages can get lost on a weak link, so try a few times. */
+export async function retry<T>(task: () => Promise<T>, isWanted = () => true): Promise<T> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await task();
+    } catch (err) {
+      if (attempt === ATTEMPTS || !isWanted()) throw err;
+    }
+  }
 }
 
 /** The server refuses commands to a part of a device it has not loaded yet. */

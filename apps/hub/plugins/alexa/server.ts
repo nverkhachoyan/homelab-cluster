@@ -19,6 +19,7 @@ export const smarthomeActionSchema = z.discriminatedUnion("action", [
 export default definePlugin({
   settings: z.strictObject({
     defaultDevice: z.string(),
+    hide: z.array(z.string()).default([]),
     language: z.string().default("en-US"),
     amazonPage: z.string().default("amazon.com"),
     serviceHost: z.string().default("pitangui.amazon.com"),
@@ -33,7 +34,8 @@ export default definePlugin({
 
     async function listEntities(): Promise<SmarthomeEntity[]> {
       try {
-        return await alexa.getSmarthomeEntities();
+        const entities = await alexa.getSmarthomeEntities();
+        return entities.filter(({ name }) => !settings.hide.includes(name));
       } catch (err) {
         log.warn(`listing smart home devices failed: ${errorMessage(err)}`);
         return [];

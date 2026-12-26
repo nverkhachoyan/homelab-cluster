@@ -1,8 +1,8 @@
-import { useState } from "react";
 import { Badge, formatTimeAgo, useAction } from "../../web/sdk";
 import type { BlindsCommand, ScheduledBlinds } from "./types.js";
 import { controlBlinds } from "./api";
 import { SchedulePanel } from "./SchedulePanel";
+import { Slider } from "./Slider";
 
 function describePosition(openPercent: number | null): string {
   if (openPercent === null) return "Position unknown";
@@ -19,17 +19,11 @@ interface BlindsPanelProps {
 export function BlindsPanel({ blinds, onChange }: BlindsPanelProps) {
   const move = useAction();
   const stop = useAction();
-  const [draft, setDraft] = useState<number | null>(null);
   const { name, online, moving, openPercent, batteryPercent, updatedAt } = blinds;
 
   const send = async (command: BlindsCommand) => onChange(await controlBlinds(blinds.id, command));
   const moveTo = (command: BlindsCommand) =>
     move.run(() => send(command), `Could not move ${name}`);
-  const commitDraft = () => {
-    if (draft !== null) {
-      void moveTo({ action: "position", openPercent: draft }).finally(() => setDraft(null));
-    }
-  };
 
   const details = [
     batteryPercent !== null && `battery ${batteryPercent}%`,
@@ -37,7 +31,7 @@ export function BlindsPanel({ blinds, onChange }: BlindsPanelProps) {
   ].filter(Boolean);
 
   return (
-    <div className="blinds-block">
+    <div className="matter-block">
       <div className="split-row">
         <div>
           <div className="control-name">{name}</div>
@@ -79,20 +73,15 @@ export function BlindsPanel({ blinds, onChange }: BlindsPanelProps) {
         </button>
       </div>
 
-      <label className="blinds-position">
-        Open
-        <input
-          type="range"
-          min={0}
-          max={100}
-          value={draft ?? openPercent ?? 0}
-          disabled={move.busy}
-          onChange={(e) => setDraft(Number(e.target.value))}
-          onPointerUp={commitDraft}
-          onKeyUp={commitDraft}
-        />
-        <span>{draft ?? openPercent ?? "—"}%</span>
-      </label>
+      <Slider
+        label="Open"
+        min={0}
+        max={100}
+        value={openPercent}
+        disabled={move.busy}
+        format={(value) => `${value ?? "—"}%`}
+        onCommit={(value) => moveTo({ action: "position", openPercent: value })}
+      />
 
       <SchedulePanel blinds={blinds} onChange={onChange} />
     </div>
