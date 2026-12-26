@@ -1,12 +1,7 @@
-.snapshot-strip {
+.snapshot-grid {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 132px;
-  gap: 8px;
-  overflow-x: auto;
-  padding-bottom: 4px;
-  scrollbar-width: thin;
-  scrollbar-color: var(--border) transparent;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
 }
 
 .snapshot {
@@ -15,14 +10,14 @@
   gap: 4px;
   color: var(--text);
   text-decoration: none;
-  font-size: 0.76rem;
+  font-size: 0.8125rem;
 }
 
 .snapshot img {
   width: 100%;
-  height: 99px;
+  aspect-ratio: 4 / 3;
   object-fit: cover;
-  border-radius: 9px;
+  border-radius: var(--control-radius);
   border: 1px solid var(--border);
   background: var(--surface-2);
 }

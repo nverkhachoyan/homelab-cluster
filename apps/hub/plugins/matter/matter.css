@@ -1,27 +1,40 @@
 .matter-block {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 
 .matter-block + .matter-block {
-  margin-top: 14px;
   padding-top: 14px;
   border-top: 1px solid var(--border);
+}
+
+.blinds-buttons {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
 }
 
 .matter-slider {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: var(--muted);
 }
 
 .matter-slider input {
   flex: 1;
   min-width: 0;
-  accent-color: var(--accent);
+  height: 6px;
+  margin: 7px 0;
+  appearance: none;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.matter-slider input:disabled {
+  opacity: 0.6;
 }
 
 .matter-slider-value {
@@ -32,33 +45,27 @@
 }
 
 /* Keeps the sliders of one light in line. */
-.power-btns ~ .matter-slider .matter-slider-label {
-  min-width: 62px;
+.light .matter-slider-label {
+  min-width: 68px;
 }
 
-.matter-slider .tinted {
+.matter-slider input::-webkit-slider-thumb {
   appearance: none;
-  height: 10px;
-  border-radius: 5px;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 60%);
 }
 
-.matter-slider .tinted::-webkit-slider-thumb {
-  appearance: none;
-  width: 20px;
-  height: 20px;
+.matter-slider input::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 0;
   border-radius: 50%;
-  border: 3px solid #fff;
-  background: transparent;
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 50%);
-}
-
-.matter-slider .tinted::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  border: 3px solid #fff;
-  background: transparent;
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 50%);
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 60%);
 }
 
 .light-hue {
@@ -68,36 +75,17 @@
   border-radius: 50%;
 }
 
-.blinds-schedule {
-  padding: 10px 12px;
-  border-radius: 10px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
 .blinds-schedule-row {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.78rem;
+  font-size: 0.8125rem;
   color: var(--muted);
-}
-
-.blinds-schedule-row input {
-  padding: 6px 8px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  color-scheme: dark;
-  font: inherit;
+  white-space: nowrap;
 }
 
 .blinds-schedule-row input[type="number"] {
-  width: 62px;
+  width: 68px;
 }
 
 .blinds-schedule-row .icon-btn {
@@ -105,16 +93,17 @@
 }
 
 @media (pointer: coarse) {
-  .blinds-schedule-row input {
-    min-height: 40px;
-    font-size: 16px;
-  }
-
-  .matter-slider input:not(.tinted) {
+  .matter-slider {
     min-height: 40px;
   }
 
-  .matter-slider:has(.tinted) {
-    min-height: 40px;
+  .matter-slider input::-webkit-slider-thumb {
+    width: 24px;
+    height: 24px;
+  }
+
+  .matter-slider input::-moz-range-thumb {
+    width: 24px;
+    height: 24px;
   }
 }

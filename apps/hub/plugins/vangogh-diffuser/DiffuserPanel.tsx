@@ -1,8 +1,9 @@
-import { Droplets, RefreshCw, Wind } from "lucide-react";
+import { Droplets, RefreshCw } from "lucide-react";
 import {
   Badge,
   formatCountdown,
   formatSeconds,
+  Switch,
   useAction,
   useNow,
   type Polled,
@@ -60,19 +61,16 @@ export function DiffuserPanel({ polled, data }: DiffuserPanelProps) {
   return (
     <>
       <div className="split-row">
-        <div className="control-info">
-          <Wind size={16} className="icon-accent" />
-          <div>
-            <div className="control-name">
-              {diffuser.name}{" "}
-              {burstEndsAt !== null && (
-                <Badge tone="ok">
-                  Burst <span className="countdown">{formatCountdown(burstEndsAt - now)}</span>
-                </Badge>
-              )}
-            </div>
-            <div className="control-sub">{busy ? "Sending…" : describeDiffuser(diffuser)}</div>
+        <div>
+          <div className="control-name">
+            {diffuser.name}{" "}
+            {burstEndsAt !== null && (
+              <Badge tone="ok">
+                Burst <span className="countdown">{formatCountdown(burstEndsAt - now)}</span>
+              </Badge>
+            )}
           </div>
+          <div className="control-sub">{busy ? "Sending…" : describeDiffuser(diffuser)}</div>
         </div>
         <div className="power-btns">
           <button
@@ -86,7 +84,7 @@ export function DiffuserPanel({ polled, data }: DiffuserPanelProps) {
           </button>
           <button
             type="button"
-            className="btn-power on"
+            className="btn-power"
             disabled={disabled}
             onClick={() =>
               send("burst", `Started a ${formatSeconds(automation.burstSeconds)} scent burst`)
@@ -94,22 +92,13 @@ export function DiffuserPanel({ polled, data }: DiffuserPanelProps) {
           >
             <Droplets size={13} /> Burst
           </button>
-          <button
-            type="button"
-            className="btn-power on"
+          <Switch
+            label={`${diffuser.name} power`}
+            hideLabel
+            checked={diffuser.power === true}
             disabled={disabled}
-            onClick={() => send("on", "Diffuser turned on")}
-          >
-            On
-          </button>
-          <button
-            type="button"
-            className="btn-power off"
-            disabled={disabled}
-            onClick={() => send("off", "Diffuser turned off")}
-          >
-            Off
-          </button>
+            onChange={(on) => send(on ? "on" : "off", `Diffuser turned ${on ? "on" : "off"}`)}
+          />
         </div>
       </div>
 

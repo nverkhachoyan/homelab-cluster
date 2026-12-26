@@ -1,6 +1,6 @@
 import { Plus, X } from "lucide-react";
 import { useState } from "react";
-import { formatWhen, useAction } from "../../web/sdk";
+import { formatWhen, Switch, useAction } from "../../web/sdk";
 import type { BlindsSchedule, ScheduledBlinds, ScheduledMove } from "./types.js";
 import { updateSchedule } from "./api";
 
@@ -27,16 +27,13 @@ export function SchedulePanel({ blinds, onChange }: SchedulePanelProps) {
     setDraft(moves.map((move, i) => (i === index ? { ...move, ...change } : move)));
 
   return (
-    <div className="blinds-schedule">
-      <label className="checkbox-row">
-        <input
-          type="checkbox"
-          checked={schedule.enabled}
-          disabled={busy}
-          onChange={(e) => save({ enabled: e.target.checked, moves })}
-        />
-        Move every day at set times
-      </label>
+    <div className="subsection">
+      <Switch
+        label="Move every day at set times"
+        checked={schedule.enabled}
+        disabled={busy}
+        onChange={(enabled) => save({ enabled, moves })}
+      />
 
       {moves.map((move, index) => (
         <div key={index} className="blinds-schedule-row">
@@ -82,7 +79,7 @@ export function SchedulePanel({ blinds, onChange }: SchedulePanelProps) {
           <>
             <button
               type="button"
-              className="btn-secondary"
+              className="btn-primary"
               disabled={busy || draft.some((move) => !move.at || Number.isNaN(move.openPercent))}
               onClick={() => save({ enabled: schedule.enabled, moves: draft })}
             >

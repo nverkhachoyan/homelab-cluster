@@ -63,7 +63,7 @@ export function ThermostatPanel({ status, setData }: ThermostatPanelProps) {
       </div>
 
       {online && (
-        <div className="mode-row">
+        <div className="segmented">
           {modes.map((mode) => (
             <button
               key={mode}

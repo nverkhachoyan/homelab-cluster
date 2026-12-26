@@ -34,9 +34,12 @@ export interface Polled<T> {
   refresh(): Promise<T | null>;
 }
 
+/** The last answers, so a page shows them at once when it opens again. */
+const lastAnswers = new WeakMap<() => Promise<unknown>, unknown>();
+
 export function usePolling<T>(fetcher: () => Promise<T>, intervalMs: number): Polled<T> {
   const { version } = useContext(RefreshContext);
-  const [data, setData] = useState<T | null>(null);
+  const [data, setData] = useState<T | null>(() => (lastAnswers.get(fetcher) as T) ?? null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const latestRequest = useRef(0);
@@ -70,6 +73,10 @@ export function usePolling<T>(fetcher: () => Promise<T>, intervalMs: number): Po
       document.removeEventListener("visibilitychange", refreshIfVisible);
     };
   }, [refresh, intervalMs, version]);
+
+  useEffect(() => {
+    if (data !== null) lastAnswers.set(fetcher, data);
+  }, [fetcher, data]);
 
   return { data, error, loading, setData, refresh };
 }

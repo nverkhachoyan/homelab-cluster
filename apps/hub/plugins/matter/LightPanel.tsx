@@ -1,5 +1,4 @@
-import { Power } from "lucide-react";
-import { Badge, formatTimeAgo, useAction } from "../../web/sdk";
+import { Badge, formatTimeAgo, Switch, useAction } from "../../web/sdk";
 import type { LightCommand, LightStatus } from "./types.js";
 import { controlLight } from "./api";
 import { Slider } from "./Slider";
@@ -26,34 +25,27 @@ export function LightPanel({ light, onChange }: LightPanelProps) {
     run(async () => onChange(await controlLight(light.id, command)), `Could not control ${name}`);
 
   return (
-    <div className="matter-block">
+    <div className="matter-block light">
       <div className="split-row">
         <div>
           <div className="control-name">{name}</div>
-          {updatedAt && <div className="control-sub">checked {formatTimeAgo(updatedAt)}</div>}
+          <div className="control-sub">
+            {[on ? "On" : "Off", updatedAt && `checked ${formatTimeAgo(updatedAt)}`]
+              .filter(Boolean)
+              .join(" · ")}
+          </div>
         </div>
-        <Badge tone={online && on ? "ok" : "muted"}>
-          {online ? (on ? "On" : "Off") : "Not answering"}
-        </Badge>
-      </div>
-
-      <div className="power-btns">
-        <button
-          type="button"
-          className="btn-power on"
-          disabled={busy}
-          onClick={() => void send({ action: "on" })}
-        >
-          <Power size={13} /> On
-        </button>
-        <button
-          type="button"
-          className="btn-power off"
-          disabled={busy}
-          onClick={() => void send({ action: "off" })}
-        >
-          Off
-        </button>
+        {online ? (
+          <Switch
+            label={`${name} power`}
+            hideLabel
+            checked={on}
+            disabled={busy}
+            onChange={(next) => void send({ action: next ? "on" : "off" })}
+          />
+        ) : (
+          <Badge tone="muted">Not answering</Badge>
+        )}
       </div>
 
       {brightness !== null && (

@@ -26,7 +26,7 @@ export function BlindsPanel({ blinds, onChange }: BlindsPanelProps) {
     move.run(() => send(command), `Could not move ${name}`);
 
   const details = [
-    batteryPercent !== null && `battery ${batteryPercent}%`,
+    batteryPercent !== null && `Battery ${batteryPercent}%`,
     updatedAt && `checked ${formatTimeAgo(updatedAt)}`,
   ].filter(Boolean);
 
@@ -46,7 +46,7 @@ export function BlindsPanel({ blinds, onChange }: BlindsPanelProps) {
         )}
       </div>
 
-      <div className="mode-row">
+      <div className="blinds-buttons">
         <button
           type="button"
           className="btn-secondary"

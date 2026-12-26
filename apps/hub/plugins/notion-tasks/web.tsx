@@ -120,7 +120,6 @@ function AddTaskForm({ onAdded }: { onAdded(): Promise<unknown> }) {
         disabled={busy}
       />
       <select
-        className="priority-select"
         aria-label="Priority"
         value={priority}
         onChange={(e) => setPriority(e.target.value as TaskPriority | "")}
@@ -143,19 +142,13 @@ function DailyFocusCard() {
 
   return (
     <Card
-      wide
       icon={CheckSquare}
       title="Daily Focus"
       titleBadge={data?.online && <Badge tone="muted">{data.tasks.length} today</Badge>}
       error={error ?? data?.error}
       action={
         data?.databaseUrl && (
-          <a
-            href={data.databaseUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="btn-secondary link-btn"
-          >
+          <a href={data.databaseUrl} target="_blank" rel="noreferrer" className="btn-secondary">
             Notion <ExternalLink size={12} />
           </a>
         )
@@ -180,4 +173,8 @@ function DailyFocusCard() {
   );
 }
 
-export default { icon: CheckSquare, cards: [DailyFocusCard] } satisfies PluginUi;
+export default {
+  icon: CheckSquare,
+  section: "overview",
+  cards: [DailyFocusCard],
+} satisfies PluginUi;

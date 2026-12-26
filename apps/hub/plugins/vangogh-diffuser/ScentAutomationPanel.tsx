@@ -1,4 +1,11 @@
-import { formatSeconds, formatTimeAgo, useAction, useHub, type Polled } from "../../web/sdk";
+import {
+  formatSeconds,
+  formatTimeAgo,
+  Switch,
+  useAction,
+  useHub,
+  type Polled,
+} from "../../web/sdk";
 import type { DiffuserOverview, ScentAutomationConfig } from "./types.js";
 import { updateAutomation } from "./api";
 
@@ -26,30 +33,23 @@ export function ScentAutomationPanel({ polled, automation }: ScentAutomationPane
     }, "Failed saving scent settings");
 
   return (
-    <div className="auto-scent-box">
-      <label className="checkbox-row">
-        <input
-          type="checkbox"
-          checked={automation.enabled}
-          disabled={busy}
-          onChange={(e) => update({ enabled: e.target.checked })}
-        />
-        Burst automatically when heating or cooling starts
-      </label>
-      <label className="checkbox-row">
-        <input
-          type="checkbox"
-          checked={automation.respectQuietHours}
-          disabled={busy}
-          onChange={(e) => update({ respectQuietHours: e.target.checked })}
-        />
-        Skip during quiet hours ({quietHours.range || "off"})
-      </label>
+    <div className="subsection">
+      <Switch
+        label="Burst when heating or cooling starts"
+        checked={automation.enabled}
+        disabled={busy}
+        onChange={(enabled) => update({ enabled })}
+      />
+      <Switch
+        label={`Skip during quiet hours (${quietHours.range || "off"})`}
+        checked={automation.respectQuietHours}
+        disabled={busy}
+        onChange={(respectQuietHours) => update({ respectQuietHours })}
+      />
       <div className="scent-settings">
         <label>
           Burst length
           <select
-            className="device-select"
             value={automation.burstSeconds}
             disabled={busy}
             onChange={(e) => update({ burstSeconds: Number(e.target.value) })}
@@ -64,7 +64,6 @@ export function ScentAutomationPanel({ polled, automation }: ScentAutomationPane
         <label>
           Cooldown
           <select
-            className="device-select"
             value={automation.cooldownMinutes}
             disabled={busy}
             onChange={(e) => update({ cooldownMinutes: Number(e.target.value) })}

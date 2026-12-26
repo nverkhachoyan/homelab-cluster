@@ -1,5 +1,13 @@
 import { Camera } from "lucide-react";
-import { Badge, Card, formatTimeAgo, pluginApi, usePolling, type PluginUi } from "../../web/sdk";
+import {
+  Badge,
+  Card,
+  formatTimeAgo,
+  pluginApi,
+  Tile,
+  usePolling,
+  type PluginUi,
+} from "../../web/sdk";
 import type { FrigateActivity, FrigateSnapshotSummary } from "./types.js";
 import "./frigate.css";
 
@@ -32,7 +40,7 @@ function FrigateCard() {
       action={<Badge tone="muted">{events.length} recent</Badge>}
     >
       {snapshots.length > 0 && (
-        <div className="snapshot-strip">
+        <div className="snapshot-grid">
           {snapshots.map((snapshot) => (
             <Snapshot key={`${snapshot.camera}/${snapshot.label}`} snapshot={snapshot} />
           ))}
@@ -60,4 +68,26 @@ function FrigateCard() {
   );
 }
 
-export default { icon: Camera, cards: [FrigateCard] } satisfies PluginUi;
+function CameraTile() {
+  const { data } = usePolling(getActivity, 15_000);
+  const latest = data?.events[0];
+  return (
+    <Tile
+      icon={Camera}
+      label="Cameras"
+      value={data ? <span className="snapshot-label">{latest?.label ?? "Quiet"}</span> : "—"}
+      detail={
+        latest
+          ? `${latest.camera} · ${formatTimeAgo(latest.receivedAt)}`
+          : data && "No new activity"
+      }
+    />
+  );
+}
+
+export default {
+  icon: Camera,
+  section: "cameras",
+  cards: [FrigateCard],
+  tiles: [CameraTile],
+} satisfies PluginUi;

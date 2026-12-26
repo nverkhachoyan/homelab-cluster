@@ -1,5 +1,5 @@
 import { Wind } from "lucide-react";
-import { Badge, Card, usePolling, type PluginUi } from "../../web/sdk";
+import { Badge, Card, Tile, usePolling, type PluginUi } from "../../web/sdk";
 import { getOverview } from "./api";
 import { DiffuserPanel } from "./DiffuserPanel";
 import { ScentAutomationPanel } from "./ScentAutomationPanel";
@@ -27,4 +27,24 @@ function DiffuserCard() {
   );
 }
 
-export default { icon: Wind, cards: [DiffuserCard] } satisfies PluginUi;
+function DiffuserTile() {
+  const { data } = usePolling(getOverview, 15_000);
+  const diffuser = data?.diffuser;
+  const isReachable = diffuser?.bridgeOnline && diffuser.online;
+  return (
+    <Tile
+      icon={Wind}
+      label="Scent"
+      value={!diffuser ? "—" : !isReachable ? "Offline" : diffuser.power ? "On" : "Off"}
+      detail={diffuser?.oilPercent != null && `Oil ${diffuser.oilPercent}%`}
+      tone={diffuser && (!isReachable || diffuser.isLowOnOil) ? "warn" : undefined}
+    />
+  );
+}
+
+export default {
+  icon: Wind,
+  section: "devices",
+  cards: [DiffuserCard],
+  tiles: [DiffuserTile],
+} satisfies PluginUi;

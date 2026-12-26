@@ -85,23 +85,25 @@ export function EchoCard() {
   return (
     <Card
       icon={Volume2}
-      title="Echo Console"
+      title="Echo"
       error={log.error}
       action={<Badge tone="muted">{devices.filter((d) => d.online).length} online</Badge>}
     >
       <form className="voice-form" onSubmit={send}>
         <div className="mode-row">
-          {MODES.map(({ mode: option, label, icon: Icon }) => (
-            <button
-              key={option}
-              type="button"
-              className={`seg-btn ${mode === option ? "active" : ""}`}
-              aria-pressed={mode === option}
-              onClick={() => setMode(option)}
-            >
-              <Icon size={14} /> {label}
-            </button>
-          ))}
+          <div className="segmented">
+            {MODES.map(({ mode: option, label, icon: Icon }) => (
+              <button
+                key={option}
+                type="button"
+                className={`seg-btn ${mode === option ? "active" : ""}`}
+                aria-pressed={mode === option}
+                onClick={() => setMode(option)}
+              >
+                <Icon size={14} /> {label}
+              </button>
+            ))}
+          </div>
           <select
             className="device-select"
             aria-label="Echo device"
@@ -141,7 +143,7 @@ export function EchoCard() {
       <div className="subsection">
         <div className="sub-label">
           <Bell size={13} />
-          Recent Speech ({entries.length})
+          Recent speech ({entries.length})
         </div>
         <SpeechLog entries={entries} />
       </div>

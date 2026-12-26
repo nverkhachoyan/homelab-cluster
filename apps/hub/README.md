@@ -11,7 +11,7 @@ It is meant for people who are happy to edit a config file and a bit of TypeScri
 |---|---|
 | `server/` | The core. It knows nothing about specific devices. |
 | `server/sdk.ts` | Everything a plugin's server side can use. |
-| `web/` | The dashboard shell: header, alerts, shared components and hooks. |
+| `web/` | The dashboard shell: sections, header, alerts, shared components and hooks. |
 | `web/sdk.ts` | Everything a plugin's cards can use. |
 | `plugins/<id>/` | One integration: device code, cards, types and tests. |
 | `hub.example.yaml` | A starting point for your `hub.yaml`. |
@@ -41,7 +41,8 @@ live reload.
 
 ## Settings
 
-- A plugin runs only if it is listed under `plugins:` in `hub.yaml`. Cards appear in that order.
+- A plugin runs only if it is listed under `plugins:` in `hub.yaml`. Cards appear in that order
+  within their section.
 - `${NAME}` is replaced by an environment variable, so secrets stay out of the file.
 - Each plugin's settings are the `settings` schema at the top of its `server.ts`.
 - A plugin with wrong settings shows an error on the dashboard. The rest of the hub keeps working.
@@ -109,7 +110,7 @@ export default definePlugin({
 
 ```tsx
 import { CloudSun } from "lucide-react";
-import { Card, pluginApi, usePolling, type PluginUi } from "../../web/sdk";
+import { Card, pluginApi, Tile, usePolling, type PluginUi } from "../../web/sdk";
 import type { Weather } from "./types.js";
 
 const getStatus = () => pluginApi("weather").get<Weather>("status");
@@ -123,8 +124,23 @@ function WeatherCard() {
   );
 }
 
-export default { icon: CloudSun, cards: [WeatherCard] } satisfies PluginUi;
+function WeatherTile() {
+  const { data } = usePolling(getStatus, 60_000);
+  return <Tile icon={CloudSun} label="Weather" value={`${data?.temperature ?? "—"}°`} />;
+}
+
+export default {
+  icon: CloudSun,
+  section: "devices",
+  cards: [WeatherCard],
+  tiles: [WeatherTile],
+} satisfies PluginUi;
 ```
+
+`section` picks the page that holds the cards: `overview`, `devices`, `cameras`, `media` or `system`.
+The list is in `web/sections.ts`, and a page without cards is hidden. `tiles` are optional summaries
+on the overview that lead to that page. Pass a function defined outside the component to
+`usePolling`, because the last answer is remembered for each function.
 
 ### What `setup` receives
 
@@ -141,8 +157,8 @@ export default { icon: CloudSun, cards: [WeatherCard] } satisfies PluginUi;
 
 ### What `setup` can return
 
-All of these are optional: `routes` (served under `/api/plugins/<id>/`), `alerts`, `pill` (a status in
-the header), `speaker`, `tools` (for AI agents, served at `/mcp`) and `stop`.
+All of these are optional: `routes` (served under `/api/plugins/<id>/`), `alerts`, `pill` (a status on
+the System page, and in the header when it is a problem), `speaker`, `tools` (for AI agents, served at `/mcp`) and `stop`.
 
 ## Check your changes
 

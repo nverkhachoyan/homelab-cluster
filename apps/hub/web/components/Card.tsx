@@ -7,13 +7,12 @@ interface CardProps {
   titleBadge?: ReactNode;
   action?: ReactNode;
   error?: string | null;
-  wide?: boolean;
   children: ReactNode;
 }
 
-export function Card({ icon: Icon, title, titleBadge, action, error, wide, children }: CardProps) {
+export function Card({ icon: Icon, title, titleBadge, action, error, children }: CardProps) {
   return (
-    <section className={`card ${wide ? "span-full" : ""}`}>
+    <section className="card">
       <div className="card-header">
         <div className="card-title">
           <Icon size={17} />

@@ -1,5 +1,5 @@
 import { Film, Play, RefreshCw, Tv } from "lucide-react";
-import { Badge, Card, pluginApi, useAction, usePolling, type PluginUi } from "../../web/sdk";
+import { Badge, Card, pluginApi, Tile, useAction, usePolling, type PluginUi } from "../../web/sdk";
 import type { JellyfinSession, MediaStatus, RealDebridStatus } from "./types.js";
 
 const api = pluginApi("media");
@@ -76,7 +76,7 @@ function MediaCard() {
             disabled={busy}
           >
             <RefreshCw size={13} className={busy ? "spin" : ""} />
-            Scan Library
+            Scan library
           </button>
         )
       }
@@ -98,7 +98,7 @@ function MediaCard() {
       <div className="subsection">
         <div className="sub-label">
           <Film size={13} />
-          Now Playing ({sessions.length})
+          Now playing ({sessions.length})
         </div>
         {sessions.length > 0 ? (
           <div className="session-list">
@@ -114,4 +114,26 @@ function MediaCard() {
   );
 }
 
-export default { icon: Tv, cards: [MediaCard] } satisfies PluginUi;
+function MediaTile() {
+  const { data } = usePolling(getStatus, 15_000);
+  const jellyfin = data?.jellyfin;
+  const playing = jellyfin?.activeSessions.length ?? 0;
+  return (
+    <Tile
+      icon={Tv}
+      label="Media"
+      value={
+        !jellyfin ? "—" : !jellyfin.online ? "Offline" : playing ? `${playing} playing` : "Idle"
+      }
+      detail={jellyfin?.online && `${jellyfin.movieCount} movies · ${jellyfin.seriesCount} shows`}
+      tone={jellyfin && !jellyfin.online ? "err" : playing ? "accent" : undefined}
+    />
+  );
+}
+
+export default {
+  icon: Tv,
+  section: "media",
+  cards: [MediaCard],
+  tiles: [MediaTile],
+} satisfies PluginUi;

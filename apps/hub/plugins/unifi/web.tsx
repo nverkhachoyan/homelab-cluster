@@ -6,6 +6,7 @@ import {
   formatTimeAgo,
   formatUptime,
   pluginApi,
+  Tile,
   usePolling,
   type PluginUi,
 } from "../../web/sdk";
@@ -28,7 +29,7 @@ function NetworkStats({ status }: { status: NetworkStatus }) {
   const { router, speedtest, internetUptimeSeconds } = status;
   return (
     <>
-      <div className="stats-row even">
+      <div className="stats-row">
         <div className="stat-box">
           <span className="stat-label">Traffic</span>
           <strong className="stat-rate">
@@ -85,4 +86,23 @@ function NetworkCard() {
   );
 }
 
-export default { icon: Router, cards: [NetworkCard] } satisfies PluginUi;
+function NetworkTile() {
+  const { data } = usePolling(getStatus, 15_000);
+  const isUp = data?.online && data.internetUp;
+  return (
+    <Tile
+      icon={Router}
+      label="Network"
+      value={!data ? "—" : isUp ? "Online" : data.online ? "Internet down" : "Unreachable"}
+      detail={data?.online && `${data.totalClients ?? "—"} devices · ${data.latencyMs ?? "—"} ms`}
+      tone={data && !isUp ? "err" : undefined}
+    />
+  );
+}
+
+export default {
+  icon: Router,
+  section: "system",
+  cards: [NetworkCard],
+  tiles: [NetworkTile],
+} satisfies PluginUi;

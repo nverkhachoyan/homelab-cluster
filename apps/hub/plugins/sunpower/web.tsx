@@ -1,5 +1,13 @@
 import { Sun } from "lucide-react";
-import { Badge, Card, formatTimeAgo, pluginApi, usePolling, type PluginUi } from "../../web/sdk";
+import {
+  Badge,
+  Card,
+  formatTimeAgo,
+  pluginApi,
+  Tile,
+  usePolling,
+  type PluginUi,
+} from "../../web/sdk";
 import type { SolarStatus } from "./types.js";
 
 function SolarBadge({ solar }: { solar: SolarStatus }) {
@@ -30,7 +38,7 @@ function SolarCard() {
     >
       {data && hasReading ? (
         <>
-          <div className="stats-row even">
+          <div className="stats-row">
             <div className="stat-box">
               <span className="stat-label">Now</span>
               <strong className="stat-value accent">
@@ -65,4 +73,28 @@ function SolarCard() {
   );
 }
 
-export default { icon: Sun, cards: [SolarCard] } satisfies PluginUi;
+function SolarTile() {
+  const { data } = usePolling(getStatus, 60_000);
+  return (
+    <Tile
+      icon={Sun}
+      label="Solar"
+      value={
+        data && !data.online
+          ? "Offline"
+          : data?.productionKw == null
+            ? "—"
+            : `${data.productionKw.toFixed(1)} kW`
+      }
+      detail={data?.todayKwh != null && `${formatKwh(data.todayKwh)} today`}
+      tone={data && !data.online ? "err" : undefined}
+    />
+  );
+}
+
+export default {
+  icon: Sun,
+  section: "system",
+  cards: [SolarCard],
+  tiles: [SolarTile],
+} satisfies PluginUi;
